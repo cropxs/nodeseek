@@ -261,6 +261,12 @@ final class UserCollectionsViewController: UIViewController {
             name: AppTextSizeSettings.didChangeNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appTextSizeDidChange(_:)),
+            name: HomePostLayoutSettings.didChangeNotification,
+            object: nil
+        )
     }
 
     @objc private func appTextSizeDidChange(_ notification: Notification) {

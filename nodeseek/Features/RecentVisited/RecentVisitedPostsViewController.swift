@@ -41,8 +41,15 @@ final class RecentVisitedPostsViewController: UITableViewController {
             name: AppTextSizeSettings.didChangeNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appTextSizeDidChange),
+            name: HomePostLayoutSettings.didChangeNotification,
+            object: nil
+        )
         view.backgroundColor = UIColor.systemBackground
         tableView.backgroundColor = UIColor.systemBackground
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.register(RecentVisitedPostCell.self, forCellReuseIdentifier: Self.cellIdentifier)
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 72
@@ -59,6 +66,7 @@ final class RecentVisitedPostsViewController: UITableViewController {
     }
 
     @objc private func appTextSizeDidChange() {
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.reloadData()
     }
 

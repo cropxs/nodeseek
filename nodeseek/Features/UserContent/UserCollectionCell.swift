@@ -6,6 +6,11 @@ final class UserCollectionCell: UITableViewCell {
     private let chevron = UIImageView(image: UIImage(systemName: "chevron.forward"))
     private var appliedOffset: CGFloat?
     private var appliedCategory: UIContentSizeCategory?
+    private var appliedStyle: HomePostLayoutStyle?
+    private var titleTopConstraint: NSLayoutConstraint?
+    private var titleBottomConstraint: NSLayoutConstraint?
+    private var cardTopConstraint: NSLayoutConstraint?
+    private var cardBottomConstraint: NSLayoutConstraint?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -25,15 +30,24 @@ final class UserCollectionCell: UITableViewCell {
         chevron.translatesAutoresizingMaskIntoConstraints = false
         card.addSubview(title)
         card.addSubview(chevron)
+        let cardTop = card.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 5)
+        let cardBottom = card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -5)
+        let titleTop = title.topAnchor.constraint(equalTo: card.topAnchor, constant: 14)
+        let titleBottom = title.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14)
+        cardTopConstraint = cardTop
+        cardBottomConstraint = cardBottom
+        titleTopConstraint = titleTop
+        titleBottomConstraint = titleBottom
+
         NSLayoutConstraint.activate([
             card.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
             card.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
-            card.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 5),
-            card.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -5),
+            cardTop,
+            cardBottom,
             title.leadingAnchor.constraint(equalTo: card.leadingAnchor, constant: 16),
             title.trailingAnchor.constraint(equalTo: chevron.leadingAnchor, constant: -10),
-            title.topAnchor.constraint(equalTo: card.topAnchor, constant: 14),
-            title.bottomAnchor.constraint(equalTo: card.bottomAnchor, constant: -14),
+            titleTop,
+            titleBottom,
             chevron.centerYAnchor.constraint(equalTo: title.centerYAnchor),
             chevron.trailingAnchor.constraint(equalTo: card.trailingAnchor, constant: -14)
         ])
@@ -58,12 +72,22 @@ final class UserCollectionCell: UITableViewCell {
     private func applyTypography() {
         let offset = AppTextSizeSettings.shared.pointOffset
         let category = traitCollection.preferredContentSizeCategory
-        guard appliedOffset != offset || appliedCategory != category else { return }
+        let style = HomePostLayoutSettings.shared.currentStyle
+        guard appliedOffset != offset || appliedCategory != category || appliedStyle != style else { return }
         appliedOffset = offset
         appliedCategory = category
-        title.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: AppTypography.listTitleFont(pointOffset: offset), compatibleWith: traitCollection)
-        let font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: AppTypography.listMetadataFont(pointOffset: offset), compatibleWith: traitCollection)
+        appliedStyle = style
+        title.numberOfLines = style.titleMaxLines
+        title.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: style.titleFont(pointOffset: offset), compatibleWith: traitCollection)
+        let font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: style.metadataFont(pointOffset: offset), compatibleWith: traitCollection)
         chevron.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: font, scale: .small)
+
+        let cardInset = max(3, style.density.verticalInset - 2)
+        let titleInset = style.density.verticalInset + 4
+        cardTopConstraint?.constant = cardInset
+        cardBottomConstraint?.constant = -cardInset
+        titleTopConstraint?.constant = titleInset
+        titleBottomConstraint?.constant = -titleInset
     }
 
     override func setHighlighted(_ highlighted: Bool, animated: Bool) {

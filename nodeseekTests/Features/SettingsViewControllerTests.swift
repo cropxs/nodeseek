@@ -64,7 +64,7 @@ struct SettingsViewControllerTests {
                 tableView,
                 cellForRowAt: IndexPath(row: 0, section: 1)
             ))
-            #expect(homeCustomizationCell.textLabel?.text == "首页自定义")
+            #expect(homeCustomizationCell.textLabel?.text == "帖子样式自定义")
 
             let cacheCell = try #require(tableView.dataSource?.tableView(
                 tableView,

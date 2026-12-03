@@ -63,6 +63,10 @@ final class HotListPageViewController: UIViewController, UITableViewDataSource, 
             self, selector: #selector(appTextSizeDidChange),
             name: AppTextSizeSettings.didChangeNotification, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appTextSizeDidChange),
+            name: HomePostLayoutSettings.didChangeNotification, object: nil
+        )
         renderStrip()
         renderBackground()
     }
@@ -118,6 +122,7 @@ final class HotListPageViewController: UIViewController, UITableViewDataSource, 
     private func setupTableView() {
         tableView.translatesAutoresizingMaskIntoConstraints = false
         tableView.backgroundColor = .systemBackground
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.dataSource = self
         tableView.delegate = self
         tableView.rowHeight = UITableView.automaticDimension
@@ -264,6 +269,7 @@ final class HotListPageViewController: UIViewController, UITableViewDataSource, 
     @objc private func appTextSizeDidChange() {
         rangeLabel.font = Self.stripFont()
         updatedLabel.font = Self.stripFont()
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.reloadData()
     }
 

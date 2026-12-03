@@ -66,6 +66,9 @@ final class HotListCell: UITableViewCell {
         return label
     }()
 
+    private var contentTopConstraint: NSLayoutConstraint?
+    private var contentBottomConstraint: NSLayoutConstraint?
+
     private lazy var metaRow: UIStackView = {
         let stack = UIStackView(arrangedSubviews: [avatarImageView, metaLabel, statsLabel])
         stack.axis = .horizontal
@@ -90,6 +93,11 @@ final class HotListCell: UITableViewCell {
         contentView.addSubview(contentStack)
         separatorInset = UIEdgeInsets(top: 0, left: Layout.horizontalInset + Layout.rankWidth + 8, bottom: 0, right: 0)
 
+        let topConstraint = contentStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Layout.verticalInset)
+        let bottomConstraint = contentStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Layout.verticalInset)
+        contentTopConstraint = topConstraint
+        contentBottomConstraint = bottomConstraint
+
         NSLayoutConstraint.activate([
             rankLabel.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Layout.horizontalInset - 4),
             rankLabel.widthAnchor.constraint(equalToConstant: Layout.rankWidth),
@@ -100,8 +108,8 @@ final class HotListCell: UITableViewCell {
 
             contentStack.leadingAnchor.constraint(equalTo: rankLabel.trailingAnchor, constant: 8),
             contentStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Layout.horizontalInset),
-            contentStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: Layout.verticalInset),
-            contentStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -Layout.verticalInset)
+            topConstraint,
+            bottomConstraint
         ])
         applyFonts()
     }
@@ -127,7 +135,8 @@ final class HotListCell: UITableViewCell {
 
     /// 已读标题用次级色，与首页列表一致。
     func configure(rank: Int, entry: HotListEntry, timeText: String?, isVisited: Bool) {
-        applyFonts()
+        let style = HomePostLayoutSettings.shared.currentStyle
+        applyFonts(style: style)
         representedPostID = String(entry.postID)
         rankLabel.text = "\(rank)"
         let isTop = rank <= 3
@@ -137,11 +146,18 @@ final class HotListCell: UITableViewCell {
         )
         rankLabel.textColor = isTop ? .label : .secondaryLabel
         titleLabel.text = entry.title
+        titleLabel.numberOfLines = style.titleMaxLines
         titleLabel.textColor = isVisited ? .secondaryLabel : ReadingColors.unreadTitle
-        metaLabel.text = [entry.authorName, entry.categoryTitle, timeText]
+        avatarImageView.isHidden = !style.showsAvatar
+        let authorText = style.showsAuthorName ? entry.authorName : nil
+        metaLabel.text = [authorText, entry.categoryTitle, timeText]
             .compactMap { $0?.isEmpty == false ? $0 : nil }
             .joined(separator: " · ")
-        statsLabel.attributedText = Self.stats(entry: entry, font: metaLabel.font)
+        statsLabel.attributedText = Self.stats(
+            entry: entry,
+            font: metaLabel.font,
+            showsViewCount: style.showsViewCount
+        )
         accessibilityLabel = [
             HotListL10n.format("第 %ld 名", rank),
             entry.title,
@@ -150,15 +166,21 @@ final class HotListCell: UITableViewCell {
             HotListL10n.format("回复 %ld", entry.commentCount),
             HotListL10n.format("热度 %ld", Self.scoreValue(entry.score))
         ].compactMap { $0 }.joined(separator: ", ")
-        ImageLoad.url(entry.avatarURL)
-            .toAvatar(requestID: String(entry.postID))
-            .into(avatarImageView)
+        if style.showsAvatar {
+            ImageLoad.url(entry.avatarURL)
+                .toAvatar(requestID: String(entry.postID))
+                .into(avatarImageView)
+        }
     }
 
-    private func applyFonts() {
-        titleLabel.font = AppTypography.listTitleFont()
-        metaLabel.font = AppTypography.font(basePointSize: 12)
+    private func applyFonts(style: HomePostLayoutStyle = HomePostLayoutSettings.shared.currentStyle) {
+        titleLabel.font = style.titleFont()
+        metaLabel.font = style.metadataFont()
         statsLabel.font = metaLabel.font
+        contentStack.spacing = style.density.verticalSpacing
+        let inset = style.density.verticalInset
+        contentTopConstraint?.constant = inset
+        contentBottomConstraint?.constant = -inset
         applyMetaRowAxis()
     }
 
@@ -180,13 +202,14 @@ final class HotListCell: UITableViewCell {
         return value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
     }
 
-    private static func stats(entry: HotListEntry, font: UIFont) -> NSAttributedString {
+    private static func stats(entry: HotListEntry, font: UIFont, showsViewCount: Bool = true) -> NSAttributedString {
         let result = NSMutableAttributedString()
-        let items: [(String, String, Bool)] = [
-            ("eye", compact(entry.viewCount), false),
-            ("bubble.left", compact(entry.commentCount), false),
-            ("flame", compact(Self.scoreValue(entry.score)), true)
-        ]
+        var items: [(String, String, Bool)] = []
+        if showsViewCount {
+            items.append(("eye", compact(entry.viewCount), false))
+        }
+        items.append(("bubble.left", compact(entry.commentCount), false))
+        items.append(("flame", compact(Self.scoreValue(entry.score)), true))
         let configuration = UIImage.SymbolConfiguration(font: font, scale: .small)
         for (index, item) in items.enumerated() {
             let color: UIColor = item.2 ? .label : .secondaryLabel

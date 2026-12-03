@@ -66,7 +66,7 @@ final class UserDiscussionsViewController: UIViewController {
         tableView.estimatedRowHeight = 72
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "content")
         tableView.register(UserContentSkeletonCell.self, forCellReuseIdentifier: "skeleton")
-        tableView.separatorStyle = .singleLine
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.tableFooterView = footerView
         tableView.backgroundColor = UIColor.systemBackground
         refreshControl.addTarget(self, action: #selector(refreshTriggered), for: .valueChanged)
@@ -222,9 +222,16 @@ final class UserDiscussionsViewController: UIViewController {
             name: AppTextSizeSettings.didChangeNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appTextSizeDidChange(_:)),
+            name: HomePostLayoutSettings.didChangeNotification,
+            object: nil
+        )
     }
 
     @objc private func appTextSizeDidChange(_ notification: Notification) {
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         guard displayMode == .content else { return }
         tableView.reloadData()
     }
@@ -252,12 +259,14 @@ extension UserDiscussionsViewController: UITableViewDataSource {
             return tableView.dequeueReusableCell(withIdentifier: "skeleton", for: indexPath)
         }
         let cell = tableView.dequeueReusableCell(withIdentifier: "content", for: indexPath)
+        let style = HomePostLayoutSettings.shared.currentStyle
         var content = cell.defaultContentConfiguration()
         content.text = records[indexPath.row].title
-        content.textProperties.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: PostListCellStyle.Typography.titleFont, compatibleWith: traitCollection)
+        content.textProperties.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: style.titleFont(), compatibleWith: traitCollection)
         content.textProperties.color = ReadingColors.text
-        content.textProperties.numberOfLines = 2
-        content.directionalLayoutMargins = .init(top: 13, leading: 18, bottom: 13, trailing: 18)
+        content.textProperties.numberOfLines = style.titleMaxLines
+        let verticalMargin = style.density.verticalInset + 2
+        content.directionalLayoutMargins = .init(top: verticalMargin, leading: 18, bottom: verticalMargin, trailing: 18)
         cell.contentConfiguration = content
         return cell
     }

@@ -77,7 +77,7 @@ final class UserCommentsViewController: UIViewController {
         tableView.estimatedRowHeight = 72
         tableView.register(UserCommentGroupCell.self, forCellReuseIdentifier: "content")
         tableView.register(UserContentSkeletonCell.self, forCellReuseIdentifier: "skeleton")
-        tableView.separatorStyle = .singleLine
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.tableFooterView = footerView
         tableView.backgroundColor = UIColor.systemBackground
         refreshControl.addTarget(self, action: #selector(refreshTriggered), for: .valueChanged)
@@ -237,9 +237,16 @@ final class UserCommentsViewController: UIViewController {
             name: AppTextSizeSettings.didChangeNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appTextSizeDidChange(_:)),
+            name: HomePostLayoutSettings.didChangeNotification,
+            object: nil
+        )
     }
 
     @objc private func appTextSizeDidChange(_ notification: Notification) {
+        tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         guard displayMode == .content else { return }
         tableView.reloadData()
     }

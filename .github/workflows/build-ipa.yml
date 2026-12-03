@@ -8,6 +8,9 @@ on:
         type: choice
         options: [Release, Debug]
         default: Release
+  push:
+    branches:
+      - "ci/build-*"
 
 permissions:
   contents: read

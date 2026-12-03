@@ -27,7 +27,7 @@ final class PostListView: UIView {
     var onScroll: ((UIScrollView) -> Void)?
 
     var keyboardDismissBackgrounds: [UIView] { [self, tableView, errorStackView] }
-    /// 是否应用“首页自定义”排版样式；首页为 true，搜索等其它页面可设为 false。
+    /// 是否应用“帖子样式自定义”排版样式；默认开启。
     var usesHomeLayoutCustomization: Bool = true {
         didSet {
             guard usesHomeLayoutCustomization != oldValue else { return }

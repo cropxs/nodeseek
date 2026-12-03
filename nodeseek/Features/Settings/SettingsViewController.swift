@@ -456,7 +456,7 @@ class SettingsViewController: UITableViewController {
         case .toggleHeader:
             let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
             cell.textLabel?.textColor = ReadingColors.text
-            cell.textLabel?.text = "首页自定义"
+            cell.textLabel?.text = "帖子样式自定义"
             cell.detailTextLabel?.text = homeLayoutSettings.summaryText
             cell.detailTextLabel?.textColor = .secondaryLabel
             cell.imageView?.image = UIImage(systemName: "slider.horizontal.3")
