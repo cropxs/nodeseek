@@ -56,7 +56,7 @@ struct HTMLLoadingStrategyClientTests {
         #expect(await events.recordedEvents() == ["prepare-http", "primary.get"])
     }
 
-    @Test func httpWithFallbackUsesWebViewAndRetriesHTTPOnceWhenHTTPHitsCloudflare() async throws {
+    @Test func httpWithFallbackReturnsWebViewResponseDirectlyWhenHTTPHitsCloudflare() async throws {
         let url = URL(string: "https://www.nodeseek.com/page-1")!
         let events = StrategyEventRecorder()
         let primary = QueueHTMLClient(
@@ -66,12 +66,6 @@ struct HTMLLoadingStrategyClientTests {
                     headers: ["cf-mitigated": "challenge"],
                     finalURL: url,
                     html: try FixtureLoader.html(named: "cloudflare-challenge")
-                ),
-                HTMLResponse(
-                    statusCode: 200,
-                    headers: [:],
-                    finalURL: url,
-                    html: try FixtureLoader.html(named: "post-list-basic")
                 )
             ],
             label: "primary",
@@ -89,21 +83,25 @@ struct HTMLLoadingStrategyClientTests {
             label: "fallback",
             events: events
         )
+        let routingState = CloudflareRoutingState()
         let client = WebViewFallbackHTMLClient(
             primaryClient: primary,
             fallbackClient: fallback,
-            cookieSession: StrategySpyCookieSession(events: events)
+            cookieSession: StrategySpyCookieSession(events: events),
+            routingState: routingState,
+            challengeSolver: { _ in false }
         )
 
         let response = try await client.get(url)
 
         #expect(response.statusCode == 200)
+        #expect(response.html.contains("测试帖子"))
+        #expect(routingState.shouldPreferWebView() == true)
         #expect(await events.recordedEvents() == [
             "prepare-http",
             "primary.get",
             "fallback.get",
-            "prepare-http",
-            "primary.get"
+            "prepare-http"
         ])
     }
 
@@ -159,7 +157,8 @@ struct HTMLLoadingStrategyClientTests {
         let client = WebViewFallbackHTMLClient(
             primaryClient: primary,
             fallbackClient: fallback,
-            cookieSession: StrategySpyCookieSession(events: events)
+            cookieSession: StrategySpyCookieSession(events: events),
+            challengeSolver: { _ in false }
         )
 
         let response = try await client.get(url)
@@ -169,12 +168,29 @@ struct HTMLLoadingStrategyClientTests {
         #expect(await events.recordedEvents() == ["prepare-http", "primary.get", "fallback.get"])
     }
 
-    @Test func httpWithFallbackReturnsWebViewResponseWhenRetryThrowsAfterUsableFallback() async throws {
+    @Test func httpWithFallbackSolvesInteractiveChallengeAndRetriesWebViewWhenFallbackStillBlocked() async throws {
         let url = URL(string: "https://www.nodeseek.com/page-1")!
         let events = StrategyEventRecorder()
-        let primary = ChallengeThenThrowingHTMLClient(url: url, events: events)
+        let primary = QueueHTMLClient(
+            responses: [
+                HTMLResponse(
+                    statusCode: 403,
+                    headers: ["cf-mitigated": "challenge"],
+                    finalURL: url,
+                    html: try FixtureLoader.html(named: "cloudflare-challenge")
+                )
+            ],
+            label: "primary",
+            events: events
+        )
         let fallback = QueueHTMLClient(
             responses: [
+                HTMLResponse(
+                    statusCode: 403,
+                    headers: ["cf-mitigated": "challenge"],
+                    finalURL: url,
+                    html: try FixtureLoader.html(named: "cloudflare-challenge")
+                ),
                 HTMLResponse(
                     statusCode: 200,
                     headers: [:],
@@ -185,14 +201,20 @@ struct HTMLLoadingStrategyClientTests {
             label: "fallback",
             events: events
         )
+        var solverCalls = 0
         let client = WebViewFallbackHTMLClient(
             primaryClient: primary,
             fallbackClient: fallback,
-            cookieSession: StrategySpyCookieSession(events: events)
+            cookieSession: StrategySpyCookieSession(events: events),
+            challengeSolver: { _ in
+                solverCalls += 1
+                return true
+            }
         )
 
         let response = try await client.get(url)
 
+        #expect(solverCalls == 1)
         #expect(response.statusCode == 200)
         #expect(ChallengeDetector().detect(response: response) == nil)
         #expect(await events.recordedEvents() == [
@@ -200,7 +222,9 @@ struct HTMLLoadingStrategyClientTests {
             "primary.get",
             "fallback.get",
             "prepare-http",
-            "primary.get"
+            "prepare-http",
+            "fallback.get",
+            "prepare-http"
         ])
     }
 }
@@ -284,36 +308,6 @@ private actor ThrowingHTMLClient: HTMLClient {
 
     func post(_ url: URL, formFields: [String: String]) async throws -> HTMLResponse {
         await events.record("\(label).post")
-        throw StrategyTestError.failed
-    }
-}
-
-private actor ChallengeThenThrowingHTMLClient: HTMLClient {
-    private let url: URL
-    private let events: StrategyEventRecorder
-    private var callCount = 0
-
-    init(url: URL, events: StrategyEventRecorder) {
-        self.url = url
-        self.events = events
-    }
-
-    func get(_ url: URL) async throws -> HTMLResponse {
-        await events.record("primary.get")
-        callCount += 1
-        if callCount == 1 {
-            return HTMLResponse(
-                statusCode: 403,
-                headers: ["cf-mitigated": "challenge"],
-                finalURL: self.url,
-                html: try FixtureLoader.html(named: "cloudflare-challenge")
-            )
-        }
-        throw StrategyTestError.failed
-    }
-
-    func post(_ url: URL, formFields: [String: String]) async throws -> HTMLResponse {
-        await events.record("primary.post")
         throw StrategyTestError.failed
     }
 }

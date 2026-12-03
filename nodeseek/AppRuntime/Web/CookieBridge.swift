@@ -74,17 +74,55 @@ final class CookieBridge {
     }
 
     func syncWebViewCookiesToURLSession() async {
+        let now = Date()
         let webCookieStore = resolvedWebCookieStore()
-        let cookies = await webCookieStore.allCookies()
-        for cookie in cookies where isAllowed(cookie) {
+        let webCookies = await webCookieStore.allCookies()
+        let validWebCookies = webCookies.filter { isAllowed($0) && !isExpired($0, now: now) }
+
+        for cookie in (urlCookieStorage.cookies ?? []) where isAllowed(cookie) && isExpired(cookie, now: now) {
+            urlCookieStorage.deleteCookie(cookie)
+        }
+        for cookie in validWebCookies {
             urlCookieStorage.setCookie(cookie)
         }
     }
 
     func syncURLSessionCookiesToWebView() async {
+        let now = Date()
         let webCookieStore = resolvedWebCookieStore()
+        let existingWebCookies = await webCookieStore.allCookies()
+        var existingByIdentity: [String: HTTPCookie] = [:]
+        for cookie in existingWebCookies where isAllowed(cookie) {
+            existingByIdentity[Self.cookieIdentity(cookie)] = cookie
+        }
+
         let cookies = urlCookieStorage.cookies ?? []
-        for cookie in cookies where isAllowed(cookie) {
+        for cookie in cookies where isAllowed(cookie) && !isExpired(cookie, now: now) {
+            let identity = Self.cookieIdentity(cookie)
+            if let existing = existingByIdentity[identity] {
+                if Self.cookiesMatch(existing, cookie) {
+                    continue
+                }
+                // WebKit 侧已持有未过期的 Cloudflare Cookie 时，不让 URLSession 旧值反写覆盖。
+                if NodeSeekCookieClassifier.isCloudflare(existing, allowedDomains: allowedDomains),
+                   !isExpired(existing, now: now) {
+                    continue
+                }
+            }
+            await webCookieStore.setCookie(cookie)
+        }
+    }
+
+    /// 将独立 WebView（如添加账号/重新登录页）获得的 Cloudflare 过盾 Cookie 写回全局双边存储。
+    func importCloudflareCookies(_ cookies: [HTTPCookie]) async {
+        let now = Date()
+        let cfCookies = NodeSeekCookieClassifier.cloudflareCookies(from: cookies, allowedDomains: allowedDomains)
+            .filter { !isExpired($0, now: now) }
+        guard cfCookies.isEmpty == false else { return }
+
+        let webCookieStore = resolvedWebCookieStore()
+        for cookie in cfCookies {
+            urlCookieStorage.setCookie(cookie)
             await webCookieStore.setCookie(cookie)
         }
     }
@@ -166,6 +204,15 @@ final class CookieBridge {
 
     private static func cookieIdentity(_ cookie: HTTPCookie) -> String {
         "\(cookie.name.lowercased())|\(cookie.domain.lowercased())|\(cookie.path)"
+    }
+
+    private func isExpired(_ cookie: HTTPCookie, now: Date) -> Bool {
+        guard let expiresDate = cookie.expiresDate else { return false }
+        return expiresDate <= now
+    }
+
+    private static func cookiesMatch(_ lhs: HTTPCookie, _ rhs: HTTPCookie) -> Bool {
+        lhs.value == rhs.value && lhs.expiresDate == rhs.expiresDate
     }
 
     private func logCleanupCookies(_ stage: String, urlCookies: [HTTPCookie], webCookies: [HTTPCookie]) {

@@ -68,8 +68,8 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController = NodeSeekWebThemeSupport.makeUserContentController()
         let webView = NoBounceWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = WebRequestFingerprint.userAgent
         self.webView = webView
+        WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
 
         super.init(nibName: nil, bundle: nil)
         title = pageTitle
@@ -188,8 +188,7 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
             )
             guard !Task.isCancelled else { return }
 
-            var request = URLRequest(url: NodeSeekSite.loginURL)
-            WebRequestFingerprint.applyHTMLHeaders(to: &request)
+            let request = URLRequest(url: NodeSeekSite.loginURL)
             self.webView.load(request)
         }
     }
@@ -240,12 +239,17 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
                 resolvedAccount = nil
             }
 
+            let cookieStore = WKWebCookieStoreAdapter(
+                store: self.webView.configuration.websiteDataStore.httpCookieStore
+            )
+            let allCookies = await cookieStore.allCookies()
+            let cloudflareCookies = NodeSeekCookieClassifier.cloudflareCookies(from: allCookies)
+            if cloudflareCookies.isEmpty == false {
+                await NodeSeekCookieSession().importCloudflareCookies(cloudflareCookies)
+            }
+
             let extractedCookies: [HTTPCookie]
             if resolvedAccount != nil {
-                let cookieStore = WKWebCookieStoreAdapter(
-                    store: self.webView.configuration.websiteDataStore.httpCookieStore
-                )
-                let allCookies = await cookieStore.allCookies()
                 extractedCookies = NodeSeekCookieClassifier.accountSessionCookies(from: allCookies)
             } else {
                 extractedCookies = []

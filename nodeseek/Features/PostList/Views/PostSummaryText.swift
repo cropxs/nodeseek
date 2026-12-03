@@ -11,9 +11,11 @@ import UIKit
 enum PostSummaryText {
     static func metadataAttributedText(
         for post: PostSummary,
-        specialFollowRules: [SpecialFollowKeywordRule] = []
+        specialFollowRules: [SpecialFollowKeywordRule] = [],
+        font: UIFont = PostListCellStyle.Typography.metadataFont,
+        showsAuthorName: Bool = true,
+        showsViewCount: Bool = true
     ) -> NSAttributedString {
-        let font = PostListCellStyle.Typography.metadataFont
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .foregroundColor: UIColor.secondaryLabel
@@ -25,7 +27,7 @@ enum PostSummaryText {
             metadata.append(NSAttributedString(string: "  ", attributes: attributes))
         }
 
-        if let authorName = AuthorDisplayPolicy.displayName(from: post.authorName) {
+        if showsAuthorName, let authorName = AuthorDisplayPolicy.displayName(from: post.authorName) {
             appendSeparatorIfNeeded()
             metadata.append(SpecialFollowKeywordHighlighter.attributedText(
                 string: authorName,
@@ -34,13 +36,15 @@ enum PostSummaryText {
             ))
         }
 
-        appendSeparatorIfNeeded()
-        metadata.append(metricAttributedText(
-            systemName: "eye",
-            value: post.viewCount,
-            font: font,
-            attributes: attributes
-        ))
+        if showsViewCount {
+            appendSeparatorIfNeeded()
+            metadata.append(metricAttributedText(
+                systemName: "eye",
+                value: post.viewCount,
+                font: font,
+                attributes: attributes
+            ))
+        }
 
         appendSeparatorIfNeeded()
         metadata.append(metricAttributedText(
@@ -62,9 +66,9 @@ enum PostSummaryText {
         for post: PostSummary,
         isVisited: Bool = false,
         specialFollowRules: [SpecialFollowKeywordRule] = [],
-        searchHighlightTerms: [String] = []
+        searchHighlightTerms: [String] = [],
+        font: UIFont = PostListCellStyle.Typography.titleFont
     ) -> NSAttributedString {
-        let font = PostListCellStyle.Typography.titleFont
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,
             .foregroundColor: isVisited ? UIColor.secondaryLabel : ReadingColors.unreadTitle
@@ -114,10 +118,13 @@ enum PostSummaryText {
     }
 
     // 首屏或字号变化后先统一预热，滚动时只复用缓存位图。
-    static func prewarmSymbolImages() {
+    static func prewarmSymbolImages(
+        titleFont: UIFont = PostListCellStyle.Typography.titleFont,
+        metadataFont: UIFont = PostListCellStyle.Typography.metadataFont
+    ) {
         ListSymbolImageRasterizer.shared.prewarm(
-            titleFont: PostListCellStyle.Typography.titleFont,
-            metadataFont: PostListCellStyle.Typography.metadataFont
+            titleFont: titleFont,
+            metadataFont: metadataFont
         )
     }
 

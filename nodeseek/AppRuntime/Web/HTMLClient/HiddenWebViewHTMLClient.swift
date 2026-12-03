@@ -113,32 +113,43 @@ struct HiddenWebViewHTMLClient: HTMLClient {
     private let timeoutInterval: TimeInterval
     private let requestLock: HiddenWebViewRequestLock
     private let channel: HiddenWebViewChannel
+    private let defaultGetCachePolicy: URLRequest.CachePolicy
 
     nonisolated init(
         timeoutInterval: TimeInterval = 20,
         requestLock: HiddenWebViewRequestLock = .shared,
-        channel: HiddenWebViewChannel = .shared
+        channel: HiddenWebViewChannel = .shared,
+        defaultGetCachePolicy: URLRequest.CachePolicy = .reloadRevalidatingCacheData
     ) {
         self.timeoutInterval = timeoutInterval
         self.requestLock = requestLock
         self.channel = channel
+        self.defaultGetCachePolicy = defaultGetCachePolicy
     }
 
-    static func isolated(timeoutInterval: TimeInterval = 20) -> HiddenWebViewHTMLClient {
+    static func isolated(
+        timeoutInterval: TimeInterval = 20,
+        cachePolicy: URLRequest.CachePolicy = .reloadRevalidatingCacheData
+    ) -> HiddenWebViewHTMLClient {
         HiddenWebViewHTMLClient(
             timeoutInterval: timeoutInterval,
             requestLock: HiddenWebViewRequestLock(),
-            channel: .isolated(UUID())
+            channel: .isolated(UUID()),
+            defaultGetCachePolicy: cachePolicy
         )
     }
 
     @MainActor
     func get(_ url: URL) async throws -> HTMLResponse {
+        try await get(url, cachePolicy: defaultGetCachePolicy)
+    }
+
+    @MainActor
+    func get(_ url: URL, cachePolicy: URLRequest.CachePolicy) async throws -> HTMLResponse {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.timeoutInterval = timeoutInterval
-        request.cachePolicy = WebViewCachePolicy.getRequestPolicy
-        WebRequestFingerprint.applyHTMLHeaders(to: &request)
+        request.cachePolicy = cachePolicy
         if channel == .shared {
             await NodeSeekWebViewPrewarmer.waitForPreloadIfNeeded(for: url)
         }
@@ -151,7 +162,6 @@ struct HiddenWebViewHTMLClient: HTMLClient {
         request.httpMethod = "POST"
         request.timeoutInterval = timeoutInterval
         request.cachePolicy = WebViewCachePolicy.postRequestPolicy
-        WebRequestFingerprint.applyHTMLHeaders(to: &request)
         request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.httpBody = formFields
             .map { key, value in "\(Self.urlEncode(key))=\(Self.urlEncode(value))" }
@@ -243,7 +253,7 @@ private final class HiddenWebViewPreloadLoader: NSObject, WKNavigationDelegate {
         configuration.websiteDataStore = .default()
 
         let webView = NoBounceWebView(frame: .zero, configuration: configuration)
-        webView.customUserAgent = WebRequestFingerprint.userAgent
+        WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
         webView.navigationDelegate = self
         self.webView = webView
 
@@ -251,7 +261,6 @@ private final class HiddenWebViewPreloadLoader: NSObject, WKNavigationDelegate {
         request.httpMethod = "GET"
         request.timeoutInterval = timeoutInterval
         request.cachePolicy = WebViewCachePolicy.getRequestPolicy
-        WebRequestFingerprint.applyHTMLHeaders(to: &request)
 
         AppLog.info(.webView, "预加载 NodeSeek 首屏缓存: \(url.absoluteString)")
         navigation = webView.load(request)
@@ -394,6 +403,8 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             pending.resume(throwing: CancellationError())
         }
         resetForNextRequest()
+        detachDebugOverlayIfNeeded()
+        detachHiddenWindowHostIfNeeded()
         webView.loadHTMLString("", baseURL: nil)
     }
 
@@ -412,9 +423,10 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private var lastCompletedResponse: HTMLResponse?
     private var completed = false
     private var challengePollCount = 0
-    private let maxChallengePollCount = 10
-    private let challengePollIntervalNanoseconds: UInt64 = 1_200_000_000
+    private let maxChallengePollCount = 12
+    private let challengePollIntervalNanoseconds: UInt64 = 600_000_000
     private var debugOverlayConstraints: [NSLayoutConstraint] = []
+    private var hiddenHostConstraints: [NSLayoutConstraint] = []
 
     private override init() {
         WebViewCacheTuner.tuneIfNeeded()
@@ -422,13 +434,13 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         TerminalSourceCaptureScript.install(on: configuration)
         configuration.websiteDataStore = .default()
         self.webView = NoBounceWebView(frame: .zero, configuration: configuration)
-        self.webView.customUserAgent = WebRequestFingerprint.userAgent
         self.cookieSession = NodeSeekCookieSession(
             webCookieStore: WKWebCookieStoreAdapter(
                 store: configuration.websiteDataStore.httpCookieStore
             )
         )
         super.init()
+        WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
         webView.navigationDelegate = self
     }
 
@@ -446,7 +458,6 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         initialURL = request.url
         updateDebugOverlayIfNeeded()
         AppLog.info(.webView, "开始加载页面: \(request.url?.absoluteString ?? "nil"), timeout: \(Int(self.timeoutInterval))s")
-        await cookieSession.prepareHTTPLoad()
         await cookieSession.prepareWebViewLoad()
         let cookieNames = HTTPCookieStorage.shared
             .cookies(for: request.url ?? NodeSeekSite.baseURL)?
@@ -809,7 +820,6 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         request.httpMethod = "GET"
         request.timeoutInterval = timeoutInterval
         request.cachePolicy = WebViewCachePolicy.getRequestPolicy
-        WebRequestFingerprint.applyHTMLHeaders(to: &request)
         return request
     }
 
@@ -1252,13 +1262,18 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private func updateDebugOverlayIfNeeded() {
         guard NodeSeekDebugConfig.enableWebViewDebugOverlay else {
             detachDebugOverlayIfNeeded()
+            attachHiddenWindowHostIfNeeded()
             return
         }
 
+        detachHiddenWindowHostIfNeeded()
         guard let keyWindow = Self.currentKeyWindow() else { return }
         if webView.superview !== keyWindow {
             detachDebugOverlayIfNeeded()
 
+            webView.alpha = 1
+            webView.isUserInteractionEnabled = true
+            webView.accessibilityElementsHidden = false
             webView.translatesAutoresizingMaskIntoConstraints = false
             webView.layer.cornerRadius = 8
             webView.layer.masksToBounds = true
@@ -1287,7 +1302,39 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private func detachDebugOverlayIfNeeded() {
         NSLayoutConstraint.deactivate(debugOverlayConstraints)
         debugOverlayConstraints = []
-        webView.removeFromSuperview()
+        if webView.superview != nil {
+            webView.removeFromSuperview()
+        }
+    }
+
+    /// 让隐藏 WebView 挂在活动窗口最底层（视觉不可见且不拦截触摸），避免脱离窗口树后 JS 定时器与 visibilityState 被 WebKit 节流导致过盾卡死。
+    private func attachHiddenWindowHostIfNeeded() {
+        guard let keyWindow = Self.currentKeyWindow() else { return }
+        if webView.superview !== keyWindow {
+            detachHiddenWindowHostIfNeeded()
+            webView.translatesAutoresizingMaskIntoConstraints = false
+            webView.alpha = 0.01
+            webView.isUserInteractionEnabled = false
+            webView.accessibilityElementsHidden = true
+            webView.layer.borderWidth = 0
+            keyWindow.insertSubview(webView, at: 0)
+            hiddenHostConstraints = [
+                webView.leadingAnchor.constraint(equalTo: keyWindow.leadingAnchor),
+                webView.topAnchor.constraint(equalTo: keyWindow.topAnchor),
+                webView.widthAnchor.constraint(equalTo: keyWindow.widthAnchor),
+                webView.heightAnchor.constraint(equalTo: keyWindow.heightAnchor)
+            ]
+            NSLayoutConstraint.activate(hiddenHostConstraints)
+        }
+        keyWindow.sendSubviewToBack(webView)
+    }
+
+    private func detachHiddenWindowHostIfNeeded() {
+        NSLayoutConstraint.deactivate(hiddenHostConstraints)
+        hiddenHostConstraints = []
+        if webView.superview != nil {
+            webView.removeFromSuperview()
+        }
     }
 
     private static func currentKeyWindow() -> UIWindow? {

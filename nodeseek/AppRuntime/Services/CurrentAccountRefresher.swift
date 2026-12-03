@@ -16,7 +16,9 @@ protocol CurrentAccountRefreshing: Sendable {
 
 actor CurrentAccountRefresher: CurrentAccountRefreshing {
     @MainActor
-    static let shared = CurrentAccountRefresher(htmlClient: HiddenWebViewHTMLClient.isolated())
+    static let shared = CurrentAccountRefresher(
+        htmlClient: HiddenWebViewHTMLClient.isolated(cachePolicy: .reloadIgnoringLocalCacheData)
+    )
 
     private let service: NodeSeekService
     private let store: CurrentAccountStore

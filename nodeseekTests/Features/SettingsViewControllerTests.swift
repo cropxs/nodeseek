@@ -39,44 +39,52 @@ struct SettingsViewControllerTests {
             viewController.loadViewIfNeeded()
             viewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
             viewController.view.layoutIfNeeded()
-            try await waitUntil { viewController.tableView.numberOfRows(inSection: 6) == 2 }
+            try await waitUntil { viewController.tableView.numberOfRows(inSection: 7) == 2 }
 
             let tableView = try #require(viewController.tableView)
             #expect(viewController.title == "设置")
-            #expect(tableView.numberOfSections == 7)
+            #expect(tableView.numberOfSections == 8)
             #expect(tableView.numberOfRows(inSection: 0) == 9)
-            #expect(tableView.numberOfRows(inSection: 1) == 3)
-            #expect(tableView.numberOfRows(inSection: 2) == 1)
+            #expect(tableView.numberOfRows(inSection: 1) == 1)
+            #expect(tableView.numberOfRows(inSection: 2) == 3)
             #expect(tableView.numberOfRows(inSection: 3) == 1)
             #expect(tableView.numberOfRows(inSection: 4) == 1)
             #expect(tableView.numberOfRows(inSection: 5) == 1)
-            #expect(tableView.numberOfRows(inSection: 6) == 2)
+            #expect(tableView.numberOfRows(inSection: 6) == 1)
+            #expect(tableView.numberOfRows(inSection: 7) == 2)
             #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 0) == "阅读")
-            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 1) == "功能")
-            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 2) == "通知")
-            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 3) == "存储")
-            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 4) == nil)
+            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 1) == nil)
+            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 2) == "功能")
+            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 3) == "通知")
+            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 4) == "存储")
             #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 5) == nil)
+            #expect(tableView.dataSource?.tableView?(tableView, titleForHeaderInSection: 6) == nil)
 
-            let cacheCell = try #require(tableView.dataSource?.tableView(
-                tableView,
-                cellForRowAt: IndexPath(row: 0, section: 3)
-            ))
-            let nodeImageCell = try #require(tableView.dataSource?.tableView(
+            let homeCustomizationCell = try #require(tableView.dataSource?.tableView(
                 tableView,
                 cellForRowAt: IndexPath(row: 0, section: 1)
             ))
+            #expect(homeCustomizationCell.textLabel?.text == "首页自定义")
+
+            let cacheCell = try #require(tableView.dataSource?.tableView(
+                tableView,
+                cellForRowAt: IndexPath(row: 0, section: 4)
+            ))
+            let nodeImageCell = try #require(tableView.dataSource?.tableView(
+                tableView,
+                cellForRowAt: IndexPath(row: 0, section: 2)
+            ))
             let specialFollowCell = try #require(tableView.dataSource?.tableView(
                 tableView,
-                cellForRowAt: IndexPath(row: 1, section: 1)
+                cellForRowAt: IndexPath(row: 1, section: 2)
             ))
             let autoCheckInCell = try #require(tableView.dataSource?.tableView(
                 tableView,
-                cellForRowAt: IndexPath(row: 2, section: 1)
+                cellForRowAt: IndexPath(row: 2, section: 2)
             ))
             let pushNotificationCell = try #require(tableView.dataSource?.tableView(
                 tableView,
-                cellForRowAt: IndexPath(row: 0, section: 2)
+                cellForRowAt: IndexPath(row: 0, section: 3)
             ))
             let categoryPreferencesCell = try #require(tableView.dataSource?.tableView(
                 tableView,
@@ -96,19 +104,19 @@ struct SettingsViewControllerTests {
             ))
             let debugCell = try #require(tableView.dataSource?.tableView(
                 tableView,
-                cellForRowAt: IndexPath(row: 0, section: 4)
+                cellForRowAt: IndexPath(row: 0, section: 5)
             ))
             let aboutCell = try #require(tableView.dataSource?.tableView(
                 tableView,
-                cellForRowAt: IndexPath(row: 0, section: 5)
+                cellForRowAt: IndexPath(row: 0, section: 6)
             ))
             let accountManagementCell = try #require(tableView.dataSource?.tableView(
                 tableView,
-                cellForRowAt: IndexPath(row: 0, section: 6)
+                cellForRowAt: IndexPath(row: 0, section: 7)
             ))
             let logoutCell = try #require(tableView.dataSource?.tableView(
                 tableView,
-                cellForRowAt: IndexPath(row: 1, section: 6)
+                cellForRowAt: IndexPath(row: 1, section: 7)
             ))
 
             #expect(cacheCell.textLabel?.text == "清除缓存")
@@ -180,9 +188,9 @@ struct SettingsViewControllerTests {
         )
 
         viewController.loadViewIfNeeded()
-        try await waitUntil { viewController.tableView.numberOfRows(inSection: 6) == 0 }
+        try await waitUntil { viewController.tableView.numberOfRows(inSection: 7) == 0 }
 
-        #expect(viewController.tableView.numberOfRows(inSection: 6) == 0)
+        #expect(viewController.tableView.numberOfRows(inSection: 7) == 0)
     }
 
     @Test func imageDimmingDefaultsOnAndLevelRowFollowsSwitch() throws {
@@ -486,7 +494,7 @@ struct SettingsViewControllerTests {
 
         let cell = try #require(viewController.tableView.dataSource?.tableView(
             viewController.tableView,
-            cellForRowAt: IndexPath(row: 1, section: 1)
+            cellForRowAt: IndexPath(row: 1, section: 2)
         ))
         #expect(cell.textLabel?.text == "特别关注")
         #expect(cell.detailTextLabel?.text == "帖子列表关键字高亮展示 · 2 个")
@@ -494,7 +502,7 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 1, section: 1)
+            didSelectRowAt: IndexPath(row: 1, section: 2)
         )
 
         #expect(navigationController.topViewController is SpecialFollowKeywordsViewController)
@@ -581,7 +589,7 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 0, section: 5)
+            didSelectRowAt: IndexPath(row: 0, section: 6)
         )
 
         #expect(navigationController.topViewController is SettingsAboutViewController)
@@ -662,7 +670,7 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 2, section: 1)
+            didSelectRowAt: IndexPath(row: 2, section: 2)
         )
 
         #expect(navigationController.topViewController is AutoCheckInSettingsViewController)
@@ -679,7 +687,7 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 0, section: 2)
+            didSelectRowAt: IndexPath(row: 0, section: 3)
         )
 
         #expect(navigationController.topViewController is PushNotificationSettingsViewController)
@@ -696,7 +704,7 @@ struct SettingsViewControllerTests {
         try await waitUntil {
             viewController.tableView.dataSource?.tableView(
                 viewController.tableView,
-                cellForRowAt: IndexPath(row: 0, section: 2)
+                cellForRowAt: IndexPath(row: 0, section: 3)
             ).detailTextLabel?.text == "系统已关闭"
         }
     }
@@ -718,7 +726,7 @@ struct SettingsViewControllerTests {
         viewController.loadViewIfNeeded()
         viewController.view.frame = window.bounds
         viewController.view.layoutIfNeeded()
-        let indexPath = IndexPath(row: 2, section: 1)
+        let indexPath = IndexPath(row: 2, section: 2)
         viewController.tableView.scrollToRow(at: indexPath, at: .middle, animated: false)
         viewController.tableView.layoutIfNeeded()
 
@@ -779,7 +787,7 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 0, section: 3)
+            didSelectRowAt: IndexPath(row: 0, section: 4)
         )
         try await Task.sleep(nanoseconds: 100_000_000)
 
@@ -806,11 +814,11 @@ struct SettingsViewControllerTests {
             }
         )
         viewController.loadViewIfNeeded()
-        try await waitUntil { viewController.tableView.numberOfRows(inSection: 6) == 2 }
+        try await waitUntil { viewController.tableView.numberOfRows(inSection: 7) == 2 }
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 1, section: 6)
+            didSelectRowAt: IndexPath(row: 1, section: 7)
         )
         try await Task.sleep(nanoseconds: 100_000_000)
 
@@ -830,7 +838,7 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 0, section: 4)
+            didSelectRowAt: IndexPath(row: 0, section: 5)
         )
 
         #expect(navigationController.topViewController is SettingsDebugViewController)
@@ -960,7 +968,7 @@ struct SettingsViewControllerTests {
 
         let cell = try #require(viewController.tableView.dataSource?.tableView(
             viewController.tableView,
-            cellForRowAt: IndexPath(row: 0, section: 1)
+            cellForRowAt: IndexPath(row: 0, section: 2)
         ))
 
         #expect(cell.textLabel?.text == "取消 NodeImage 授权")
@@ -982,14 +990,14 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 0, section: 1)
+            didSelectRowAt: IndexPath(row: 0, section: 2)
         )
 
         #expect(authorizationPresenter.presentCount == 1)
         #expect(nodeImageAPIKeyStore.apiKey() == "new-nodeimage-key")
         let cell = try #require(viewController.tableView.dataSource?.tableView(
             viewController.tableView,
-            cellForRowAt: IndexPath(row: 0, section: 1)
+            cellForRowAt: IndexPath(row: 0, section: 2)
         ))
         #expect(cell.textLabel?.text == "取消 NodeImage 授权")
     }
@@ -1007,7 +1015,7 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 0, section: 1)
+            didSelectRowAt: IndexPath(row: 0, section: 2)
         )
 
         #expect(nodeImageAPIKeyStore.apiKey() == "new-nodeimage-key")
@@ -1027,14 +1035,14 @@ struct SettingsViewControllerTests {
 
         viewController.tableView.delegate?.tableView?(
             viewController.tableView,
-            didSelectRowAt: IndexPath(row: 0, section: 1)
+            didSelectRowAt: IndexPath(row: 0, section: 2)
         )
 
         #expect(nodeImageAPIKeyStore.clearCount == 1)
         #expect(nodeImageAPIKeyStore.apiKey() == nil)
         let cell = try #require(viewController.tableView.dataSource?.tableView(
             viewController.tableView,
-            cellForRowAt: IndexPath(row: 0, section: 1)
+            cellForRowAt: IndexPath(row: 0, section: 2)
         ))
         #expect(cell.textLabel?.text == "NodeImage 授权")
     }

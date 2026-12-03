@@ -23,6 +23,7 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
     private let decoder = JSONDecoder()
     private let cookiePreparer: @Sendable () async -> Void
     private let markViewedSubmitter: NodeSeekNotificationMarkViewedSubmitting
+    private let webFallback: (@MainActor (URLRequest) async throws -> (Int, Data))?
 
     init(
         session: URLSession = .shared,
@@ -30,12 +31,16 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
         cookiePreparer: @escaping @Sendable () async -> Void = {
             await NodeSeekNotificationClient.prepareDefaultHTTPLoad()
         },
-        markViewedSubmitter: NodeSeekNotificationMarkViewedSubmitting? = nil
+        markViewedSubmitter: NodeSeekNotificationMarkViewedSubmitting? = nil,
+        webFallback: (@MainActor (URLRequest) async throws -> (Int, Data))? = { request in
+            try await WebViewAPIRequestExecutor.execute(request)
+        }
     ) {
         self.session = session
         self.baseURL = baseURL
         self.cookiePreparer = cookiePreparer
         self.markViewedSubmitter = markViewedSubmitter ?? WebViewNodeSeekNotificationMarkViewedSubmitter()
+        self.webFallback = webFallback
     }
 
     @MainActor
@@ -160,8 +165,9 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
         AppLog.info(.service, "通知接口请求开始 method=\(method), url=\(target)")
 
         await cookiePreparer()
-        let data: Data
-        let urlResponse: URLResponse
+        var data: Data
+        var statusCode = 0
+        var urlResponse: URLResponse
         do {
             (data, urlResponse) = try await session.data(for: request)
         } catch {
@@ -172,29 +178,38 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
             throw error
         }
 
-        if let response = urlResponse as? HTTPURLResponse {
-            AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), status=\(response.statusCode), contentType=\(response.mimeType ?? "nil"), bytes=\(data.count), redirected=\(response.url != request.url)")
+        if let httpResponse = urlResponse as? HTTPURLResponse {
+            statusCode = httpResponse.statusCode
+            AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), status=\(httpResponse.statusCode), contentType=\(httpResponse.mimeType ?? "nil"), bytes=\(data.count), redirected=\(httpResponse.url != request.url)")
+            if let webFallback,
+               WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse) {
+                AppLog.warning(.service, "通知接口命中验证或异常网页，回退 WebView fetch: path=\(request.url?.path ?? "nil"), status=\(httpResponse.statusCode)")
+                if let fallbackResult = try? await webFallback(request) {
+                    statusCode = fallbackResult.0
+                    data = fallbackResult.1
+                }
+            }
         }
-        if let httpResponse = urlResponse as? HTTPURLResponse,
-           (200..<300).contains(httpResponse.statusCode) == false {
+
+        if statusCode > 0, (200..<300).contains(statusCode) == false {
             AppLog.warning(.service, "通知接口错误详情 path=\(request.url?.path ?? "nil"), \(NotificationErrorLogSummary.describe(data))")
             AppLog.warning(
                 .service,
-                "通知接口响应异常 method=\(method), url=\(target), status=\(httpResponse.statusCode), bytes=\(data.count), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
+                "通知接口响应异常 method=\(method), url=\(target), status=\(statusCode), bytes=\(data.count), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
             )
-            throw NodeSeekNotificationClientError.httpStatus(httpResponse.statusCode)
+            throw NodeSeekNotificationClientError.httpStatus(statusCode)
         }
 
         do {
             let decoded = try decoder.decode(Response.self, from: data)
-            let status = httpStatusDescription(from: urlResponse)
+            let status = statusCode > 0 ? String(statusCode) : httpStatusDescription(from: urlResponse)
             AppLog.info(
                 .service,
                 "通知接口响应成功 method=\(method), url=\(target), status=\(status), bytes=\(data.count), responseType=\(Response.self), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
             )
             return decoded
         } catch {
-            let status = httpStatusDescription(from: urlResponse)
+            let status = statusCode > 0 ? String(statusCode) : httpStatusDescription(from: urlResponse)
             AppLog.error(
                 .service,
                 "通知接口解析失败 method=\(method), url=\(target), status=\(status), bytes=\(data.count), responseType=\(Response.self), error=\(error.localizedDescription), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"

@@ -14,6 +14,7 @@ protocol NodeSeekCookieSessionManaging: AnyObject {
     func clearLoginSession() async
     func exportAccountSessionCookies() async -> [HTTPCookie]
     func exportCloudflareCookies() async -> [HTTPCookie]
+    func importCloudflareCookies(_ cookies: [HTTPCookie]) async
     func replaceAccountSessionCookies(with cookies: [HTTPCookie]) async
     func clearAccountSessionCookies() async
 }
@@ -25,6 +26,7 @@ extension NodeSeekCookieSessionManaging {
 
     func exportAccountSessionCookies() async -> [HTTPCookie] { [] }
     func exportCloudflareCookies() async -> [HTTPCookie] { [] }
+    func importCloudflareCookies(_ cookies: [HTTPCookie]) async {}
     func replaceAccountSessionCookies(with cookies: [HTTPCookie]) async {}
     func clearAccountSessionCookies() async {
         await clearLoginSession()
@@ -79,6 +81,10 @@ final class NodeSeekCookieSession: NodeSeekCookieSessionManaging {
 
     func exportCloudflareCookies() async -> [HTTPCookie] {
         await bridge.exportCloudflareCookies()
+    }
+
+    func importCloudflareCookies(_ cookies: [HTTPCookie]) async {
+        await bridge.importCloudflareCookies(cookies)
     }
 
     func replaceAccountSessionCookies(with cookies: [HTTPCookie]) async {

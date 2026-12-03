@@ -13,17 +13,32 @@ final class NodeSeekUserContentClient {
     private let blockCacheDefaults: UserDefaults
     private let decoder = JSONDecoder()
     private let followSubmitter: UserFollowSubmitting
+    private let cookiePreparer: @Sendable () async -> Void
+    private let webFallback: (@MainActor (URLRequest) async throws -> (Int, Data))?
 
     init(
         session: URLSession = .shared,
         baseURL: URL = NodeSeekSite.baseURL,
         followSubmitter: UserFollowSubmitting? = nil,
-        blockCacheDefaults: UserDefaults = .standard
+        blockCacheDefaults: UserDefaults = .standard,
+        cookiePreparer: (@Sendable () async -> Void)? = nil,
+        webFallback: (@MainActor (URLRequest) async throws -> (Int, Data))? = { request in
+            try await WebViewAPIRequestExecutor.execute(request)
+        }
     ) {
         self.blockCacheDefaults = blockCacheDefaults
         self.session = session
         self.baseURL = baseURL
         self.followSubmitter = followSubmitter ?? WebViewUserFollowSubmitter()
+        self.cookiePreparer = cookiePreparer ?? {
+            await Self.prepareDefaultHTTPLoad()
+        }
+        self.webFallback = webFallback
+    }
+
+    @MainActor
+    private static func prepareDefaultHTTPLoad() async {
+        await NodeSeekCookieSession().prepareHTTPLoad()
     }
 
     func loadCollections(page: Int, uid: Int) async throws -> [UserCollectionRecord] {
@@ -283,10 +298,19 @@ final class NodeSeekUserContentClient {
     }
 
     private func decode<Response: Decodable>(_ type: Response.Type, from request: URLRequest) async throws -> Response {
-        let (data, urlResponse) = try await session.data(for: request)
+        await cookiePreparer()
+        var (data, urlResponse) = try await session.data(for: request)
+        var statusCode = (urlResponse as? HTTPURLResponse)?.statusCode ?? 0
         if let httpResponse = urlResponse as? HTTPURLResponse,
-           (200..<300).contains(httpResponse.statusCode) == false {
-            throw UserContentClientError.httpStatus(httpResponse.statusCode)
+           let webFallback,
+           WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse) {
+            if let fallbackResult = try? await webFallback(request) {
+                statusCode = fallbackResult.0
+                data = fallbackResult.1
+            }
+        }
+        if statusCode > 0, (200..<300).contains(statusCode) == false {
+            throw UserContentClientError.httpStatus(statusCode)
         }
         return try decoder.decode(Response.self, from: data)
     }

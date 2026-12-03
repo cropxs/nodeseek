@@ -1,0 +1,82 @@
+name: Build Unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: Build configuration
+        type: choice
+        options: [Release, Debug]
+        default: Release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ipa:
+    name: Build Unsigned iOS IPA
+    runs-on: xcode-27
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Resolve Swift Packages
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -resolvePackageDependencies \
+            -project nodeseek.xcodeproj \
+            -scheme nodeseek \
+            -clonedSourcePackagesDirPath .build/SourcePackages
+
+      - name: Archive unsigned app
+        env:
+          CRASHLYTICS_SKIP_BUILD_PHASE_UPLOAD: "1"
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project nodeseek.xcodeproj \
+            -scheme nodeseek \
+            -configuration "${{ inputs.configuration || 'Release' }}" \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -archivePath build/nodeseek.xcarchive \
+            -clonedSourcePackagesDirPath .build/SourcePackages \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            archive
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="build/nodeseek.xcarchive/Products/Applications/nodeseek.app"
+          test -d "${APP_PATH}"
+          mkdir -p build/ipa/Payload
+          cp -R "${APP_PATH}" build/ipa/Payload/
+          (
+            cd build/ipa
+            zip -qry ../nodeseek-unsigned.ipa Payload
+          )
+          ls -lh build/nodeseek-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v5
+        with:
+          name: nodeseek-unsigned-ipa-${{ github.run_number }}
+          path: build/nodeseek-unsigned.ipa
+          retention-days: 14

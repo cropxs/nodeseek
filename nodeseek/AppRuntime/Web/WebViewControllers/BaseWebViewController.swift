@@ -21,7 +21,7 @@ class BaseWebViewController: UIViewController, WKNavigationDelegate, WKUIDelegat
     }
 
     var usesCustomUserAgent: Bool {
-        true
+        false
     }
 
     init(
@@ -91,6 +91,8 @@ class BaseWebViewController: UIViewController, WKNavigationDelegate, WKUIDelegat
         webView.uiDelegate = self
         if usesCustomUserAgent {
             webView.customUserAgent = WebRequestFingerprint.userAgent
+        } else {
+            WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
         }
         webView.scrollView.backgroundColor = .systemBackground
         webView.translatesAutoresizingMaskIntoConstraints = false
@@ -140,7 +142,6 @@ class BaseWebViewController: UIViewController, WKNavigationDelegate, WKUIDelegat
             var request = URLRequest(url: url)
             request.timeoutInterval = 20
             request.cachePolicy = .reloadRevalidatingCacheData
-            WebRequestFingerprint.applyHTMLHeaders(to: &request)
             AppLog.info(.webView, "BaseWebView 即将 webView.load: title=\(self.pageTitle), url=\(url.absoluteString), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
             webView.load(request)
         }

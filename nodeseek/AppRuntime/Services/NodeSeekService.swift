@@ -99,8 +99,32 @@ struct NodeSeekService: Sendable {
             return .challenge(challenge)
         }
 
-        let account = try parser.parseAccount(html: response.html)
+        var resolvedResponse = response
+        var account = try parser.parseAccount(html: resolvedResponse.html)
+
+        // 若此前处于已登录状态，但首次抓取结果意外显示为游客，先结合会话 Cookie 与一次重新抓取确认，
+        // 避免隐藏 WebView 尚未完成水合或缓存/同步瞬时波动导致误判“登录已失效”。
+        if let currentAccountStore,
+           currentAccountStore === CurrentAccountStore.shared,
+           !account.isLoggedIn,
+           await currentAccountStore.snapshot()?.account.isLoggedIn == true {
+            let activeSessionCookies = await Self.exportActiveAccountSessionCookies()
+            if activeSessionCookies.isEmpty == false || !Self.htmlIndicatesConfirmedGuestPage(resolvedResponse.html) {
+                let recheckResponse = try await htmlClient.get(targetURL)
+                if challengeDetector.detect(response: recheckResponse) == nil {
+                    let recheckedAccount = try parser.parseAccount(html: recheckResponse.html)
+                    resolvedResponse = recheckResponse
+                    account = recheckedAccount
+                }
+            }
+        }
+
         if let currentAccountStore {
+            if !account.isLoggedIn && !Self.htmlIndicatesConfirmedGuestPage(resolvedResponse.html) {
+                if let cached = await currentAccountStore.snapshot()?.account, cached.isLoggedIn {
+                    return .value(cached)
+                }
+            }
             if await !currentAccountStore.save(account, for: sessionID) {
                 throw CancellationError()
             }
@@ -111,8 +135,8 @@ struct NodeSeekService: Sendable {
                             await AccountsModule.adoptCurrentSessionIfNeeded(account: account, requestSessionID: sessionID)
                         }
                     }
-                } else if response.statusCode == 200,
-                          Self.htmlIndicatesConfirmedGuestPage(response.html) {
+                } else if resolvedResponse.statusCode == 200,
+                          Self.htmlIndicatesConfirmedGuestPage(resolvedResponse.html) {
                     await MainActor.run {
                         Task { @MainActor in
                             await AccountsModule.handleConfirmedLoggedOut(requestSessionID: sessionID)
@@ -199,6 +223,11 @@ struct NodeSeekService: Sendable {
                 }
             }
         }
+    }
+
+    @MainActor
+    private static func exportActiveAccountSessionCookies() async -> [HTTPCookie] {
+        await NodeSeekCookieSession().exportAccountSessionCookies()
     }
 
     private nonisolated static func htmlIndicatesConfirmedGuestPage(_ html: String) -> Bool {

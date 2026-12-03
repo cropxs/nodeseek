@@ -16,6 +16,35 @@ enum HTMLLoadingStrategyConfig {
 }
 
 @MainActor
+final class CloudflareRoutingState {
+    static let shared = CloudflareRoutingState()
+
+    private var preferWebViewUntil: Date?
+    private let webViewPreferenceDuration: TimeInterval
+
+    init(webViewPreferenceDuration: TimeInterval = 180) {
+        self.webViewPreferenceDuration = webViewPreferenceDuration
+    }
+
+    func shouldPreferWebView(now: Date = Date()) -> Bool {
+        guard let preferWebViewUntil else { return false }
+        if now < preferWebViewUntil {
+            return true
+        }
+        self.preferWebViewUntil = nil
+        return false
+    }
+
+    func markPrimaryHitCloudflare(now: Date = Date()) {
+        preferWebViewUntil = now.addingTimeInterval(webViewPreferenceDuration)
+    }
+
+    func reset() {
+        preferWebViewUntil = nil
+    }
+}
+
+@MainActor
 enum HTMLLoadingStrategyFactory {
     static func makeDefaultClient() -> any HTMLClient {
         makeClient(strategy: HTMLLoadingStrategyConfig.listAndDetailStrategy)
@@ -31,7 +60,8 @@ enum HTMLLoadingStrategyFactory {
             return WebViewFallbackHTMLClient(
                 primaryClient: HTTPHTMLClient(),
                 fallbackClient: HiddenWebViewHTMLClient(),
-                cookieSession: NodeSeekCookieSession()
+                cookieSession: NodeSeekCookieSession(),
+                routingState: .shared
             )
         }
     }
@@ -43,21 +73,34 @@ struct WebViewFallbackHTMLClient: HTMLClient {
     private let fallbackClient: any HTMLClient
     private let cookieSession: NodeSeekCookieSessionManaging?
     private let challengeDetector: ChallengeDetector
+    private let routingState: CloudflareRoutingState
+    private let challengeSolver: @MainActor (URL) async -> Bool
 
     init(
         primaryClient: any HTMLClient,
         fallbackClient: any HTMLClient,
         cookieSession: NodeSeekCookieSessionManaging?,
-        challengeDetector: ChallengeDetector? = nil
+        challengeDetector: ChallengeDetector? = nil,
+        routingState: CloudflareRoutingState? = nil,
+        challengeSolver: (@MainActor (URL) async -> Bool)? = nil
     ) {
         self.primaryClient = primaryClient
         self.fallbackClient = fallbackClient
         self.cookieSession = cookieSession
         self.challengeDetector = challengeDetector ?? ChallengeDetector()
+        self.routingState = routingState ?? CloudflareRoutingState()
+        self.challengeSolver = challengeSolver ?? { url in
+            await CloudflareChallengeCoordinator.shared.solveIfNeeded(for: url)
+        }
     }
 
     @MainActor
     func get(_ url: URL) async throws -> HTMLResponse {
+        if routingState.shouldPreferWebView() {
+            AppLog.info(.service, "近期 HTTP 命中过 Cloudflare，直接走 WebView 加载 url=\(url.absoluteString)")
+            return try await loadViaWebViewWithInteractiveFallback(url: url, primaryResponse: nil)
+        }
+
         await prepareCookiesForHTTPLoad(reason: "primary-before-get", url: url)
         AppLog.info(.service, "HTTP优先加载开始 method=GET url=\(url.absoluteString)")
         let primaryResponse = try await primaryClient.get(url)
@@ -88,32 +131,49 @@ struct WebViewFallbackHTMLClient: HTMLClient {
         if let challenge = primaryChallenge {
             AppLog.warning(.service, "HTTP命中验证，准备 WebView fallback: \(challenge.logDescription)")
         }
+        return try await loadViaWebViewWithInteractiveFallback(url: url, primaryResponse: primaryResponse)
+    }
 
+    private func loadViaWebViewWithInteractiveFallback(
+        url: URL,
+        primaryResponse: HTMLResponse?
+    ) async throws -> HTMLResponse {
         let fallbackResponse: HTMLResponse
         do {
             fallbackResponse = try await fallbackClient.get(url)
         } catch {
-            AppLog.error(.service, "WebView fallback 失败，返回 HTTP 原始结果: \(error.localizedDescription)")
-            return primaryResponse
+            if let primaryResponse {
+                AppLog.error(.service, "WebView fallback 失败，返回 HTTP 原始结果: \(error.localizedDescription)")
+                return primaryResponse
+            }
+            throw error
         }
         let fallbackChallenge = await detectChallenge(in: fallbackResponse)
         log(response: fallbackResponse, phase: "webview-fallback", challenge: fallbackChallenge)
         await prepareCookiesForHTTPLoad(reason: "after-webview-fallback", url: url)
 
-        AppLog.info(.service, "WebView fallback 后重试 HTTP GET: \(url.absoluteString)")
-        let retryResponse: HTMLResponse
-        do {
-            retryResponse = try await primaryClient.get(url)
-        } catch {
-            if fallbackChallenge == nil {
-                AppLog.error(.service, "WebView fallback 后 HTTP 重试失败，返回 WebView 结果: \(error.localizedDescription)")
-                return fallbackResponse
-            }
-            AppLog.error(.service, "WebView fallback 后 HTTP 重试失败，返回 HTTP 原始结果: \(error.localizedDescription)")
-            return primaryResponse
+        if fallbackChallenge == nil {
+            routingState.markPrimaryHitCloudflare()
+            return fallbackResponse
         }
-        log(response: retryResponse, phase: "retry", challenge: await detectChallenge(in: retryResponse))
-        return retryResponse
+
+        if shouldFallback(challenge: fallbackChallenge) {
+            let solved = await challengeSolver(url)
+            if solved {
+                await prepareCookiesForHTTPLoad(reason: "after-interactive-cf", url: url)
+                if let retried = try? await fallbackClient.get(url) {
+                    let retriedChallenge = await detectChallenge(in: retried)
+                    log(response: retried, phase: "webview-after-interactive-cf", challenge: retriedChallenge)
+                    await prepareCookiesForHTTPLoad(reason: "after-interactive-cf-retry", url: url)
+                    if retriedChallenge == nil {
+                        routingState.markPrimaryHitCloudflare()
+                    }
+                    return retried
+                }
+            }
+        }
+
+        return fallbackResponse
     }
 
     private func shouldFallback(challenge: ChallengeKind?) -> Bool {

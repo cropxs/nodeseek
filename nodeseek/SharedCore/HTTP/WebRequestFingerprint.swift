@@ -9,8 +9,32 @@ import Foundation
 import Darwin
 
 enum WebRequestFingerprint {
-    /// 系统版本和设备型号运行期不变，只算一次；每个图片请求都会读取它。
-    nonisolated static let userAgent: String = {
+    private nonisolated static let lock = NSLock()
+    private nonisolated(unsafe) static var capturedNativeUserAgent: String?
+
+    /// 优先使用从真实 WKWebView 捕获到的原生 User-Agent，确保 URLSession 与 WebKit 指纹完全一致；
+    /// 尚未捕获前（或纯单测环境）回退到按当前系统版本拼装的兜底 UA。
+    nonisolated static var userAgent: String {
+        lock.withLock {
+            if let capturedNativeUserAgent, !capturedNativeUserAgent.isEmpty {
+                return capturedNativeUserAgent
+            }
+            return fallbackUserAgent
+        }
+    }
+
+    nonisolated static func updateNativeUserAgent(_ rawValue: String?) {
+        guard let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return
+        }
+        lock.withLock {
+            capturedNativeUserAgent = trimmed
+        }
+    }
+
+    /// 系统版本和设备型号运行期不变，只算一次；每个兜底请求都会读取它。
+    private nonisolated static let fallbackUserAgent: String = {
         let os = ProcessInfo.processInfo.operatingSystemVersion
         let osToken = os.patchVersion > 0
             ? "\(os.majorVersion)_\(os.minorVersion)_\(os.patchVersion)"
@@ -58,13 +82,13 @@ enum WebRequestFingerprint {
         return machine
     }
 
-    nonisolated static func applyHTMLHeaders(to request: inout URLRequest) {
-        applyCommonHeaders(to: &request)
+    nonisolated static func applyHTMLHeaders(to request: inout URLRequest, includeReferer: Bool = false) {
+        applyCommonHeaders(to: &request, includeReferer: includeReferer)
         request.setValue(htmlAccept, forHTTPHeaderField: "Accept")
     }
 
     nonisolated static func applyJSONHeaders(to request: inout URLRequest, referer: URL? = nil) {
-        applyCommonHeaders(to: &request)
+        applyCommonHeaders(to: &request, includeReferer: true)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let referer {
@@ -73,13 +97,15 @@ enum WebRequestFingerprint {
     }
 
     nonisolated static func applyImageHeaders(to request: inout URLRequest) {
-        applyCommonHeaders(to: &request)
+        applyCommonHeaders(to: &request, includeReferer: true)
         request.setValue(imageAccept, forHTTPHeaderField: "Accept")
     }
 
-    nonisolated private static func applyCommonHeaders(to request: inout URLRequest) {
+    nonisolated private static func applyCommonHeaders(to request: inout URLRequest, includeReferer: Bool) {
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue(acceptLanguage, forHTTPHeaderField: "Accept-Language")
-        request.setValue(referer, forHTTPHeaderField: "Referer")
+        if includeReferer {
+            request.setValue(referer, forHTTPHeaderField: "Referer")
+        }
     }
 }

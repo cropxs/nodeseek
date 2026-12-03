@@ -42,6 +42,7 @@ final class PostSummaryCell: UITableViewCell {
     private var layout: PostSummaryLayout?
     /// 搜索结果的关键词；行自己补算排版（切换深浅色、宽度变化）时也要带上，首页始终为空。
     private var searchHighlightTerms: [String] = []
+    private var homeStyle: HomePostLayoutStyle = .default
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -61,6 +62,9 @@ final class PostSummaryCell: UITableViewCell {
         item = nil
         layout = nil
         searchHighlightTerms = []
+        homeStyle = .default
+        titleLabel.numberOfLines = Int(PostListCellStyle.Typography.titleMaximumNumberOfLines)
+        avatarImageView.layer.cornerRadius = PostListCellStyle.Avatar.cornerRadius
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -71,13 +75,21 @@ final class PostSummaryCell: UITableViewCell {
     }
 
     /// `layout` 由列表提供；为空时按当前宽度同步补算。
-    func configure(with item: PostListItem, layout: PostSummaryLayout? = nil, searchHighlightTerms: [String] = []) {
+    func configure(
+        with item: PostListItem,
+        layout: PostSummaryLayout? = nil,
+        searchHighlightTerms: [String] = [],
+        homeStyle: HomePostLayoutStyle? = nil
+    ) {
         let previousPostID = self.item?.post.id
         self.item = item
         self.searchHighlightTerms = searchHighlightTerms
-        apply(layout ?? makeLayout(for: item, width: contentView.bounds.width))
+        let resolvedStyle = layout?.context.homeStyle ?? homeStyle ?? .default
+        self.homeStyle = resolvedStyle
+        let resolvedLayout = layout ?? makeLayout(for: item, width: contentView.bounds.width, homeStyle: resolvedStyle)
+        apply(resolvedLayout)
 
-        let hasDisplayableAuthor = AuthorDisplayPolicy.isDisplayable(item.post.authorName)
+        let hasDisplayableAuthor = resolvedLayout.avatarFrame != nil
         avatarImageView.isHidden = !hasDisplayableAuthor
         avatarImageView.isUserInteractionEnabled = hasDisplayableAuthor && item.post.authorProfileURL != nil && onOpenAuthorPreview != nil
         if avatarImageView.isUserInteractionEnabled, authorPreviewInteraction.view == nil {
@@ -93,7 +105,7 @@ final class PostSummaryCell: UITableViewCell {
 
     func applyCurrentTheme() {
         guard let item else { return }
-        apply(makeLayout(for: item, width: contentView.bounds.width))
+        apply(makeLayout(for: item, width: contentView.bounds.width, homeStyle: homeStyle))
     }
 
     override func layoutSubviews() {
@@ -103,7 +115,7 @@ final class PostSummaryCell: UITableViewCell {
         if let layout, layout.context.width == contentView.bounds.width {
             applyFrames()
         } else {
-            apply(makeLayout(for: item, width: contentView.bounds.width))
+            apply(makeLayout(for: item, width: contentView.bounds.width, homeStyle: homeStyle))
         }
     }
 
@@ -115,15 +127,24 @@ final class PostSummaryCell: UITableViewCell {
         metadataLabel.attributedText
     }
 
-    private func makeLayout(for item: PostListItem, width: CGFloat) -> PostSummaryLayout {
+    private func makeLayout(for item: PostListItem, width: CGFloat, homeStyle: HomePostLayoutStyle) -> PostSummaryLayout {
         PostSummaryLayout.make(
             item: item,
-            context: .current(width: width, traitCollection: traitCollection, searchHighlightTerms: searchHighlightTerms)
+            context: .current(
+                width: width,
+                traitCollection: traitCollection,
+                searchHighlightTerms: searchHighlightTerms,
+                homeStyle: homeStyle
+            )
         )
     }
 
     private func apply(_ layout: PostSummaryLayout) {
         self.layout = layout
+        self.homeStyle = layout.context.homeStyle
+        titleLabel.numberOfLines = layout.context.homeStyle.titleMaxLines
+        avatarImageView.layer.cornerRadius = layout.context.homeStyle.density.avatarCornerRadius
+        avatarImageView.isHidden = (layout.avatarFrame == nil)
         titleLabel.attributedText = layout.title
         metadataLabel.attributedText = layout.metadata
         applyFrames()

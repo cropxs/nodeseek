@@ -93,6 +93,20 @@ final class AccountSwitchCoordinator {
             await recoverInterruptedSwitch(targetUID: pendingUID)
         }
 
+        // 若当前有有效活跃账号，但活跃存储（如系统重启清除了无 Expires 的 Session Cookie）丢失了会话 Cookie，
+        // 主动从钥匙串恢复一次，防止重启后无故掉登录。
+        if let activeUID = vaultStore.activeUID,
+           let activeAccount = vaultStore.account(uid: activeUID),
+           activeAccount.credentialState == .valid {
+            let activeCookies = await cookieSession.exportAccountSessionCookies()
+            if activeCookies.isEmpty,
+               let vaultedCookies = cookieVault.loadCookies(forUID: activeUID),
+               vaultedCookies.isEmpty == false {
+                await cookieSession.replaceAccountSessionCookies(with: vaultedCookies)
+                AppLog.info(.account, "accounts: 冷启动从钥匙串恢复活跃账号 Cookie uid=\(activeUID)")
+            }
+        }
+
         // 老版本无感采纳：不清理任何活跃 Cookie，仅将已有登录快照收编进多账号仓库。
         if vaultStore.accounts.isEmpty,
            let snapshot = await currentAccountStore.snapshot(),

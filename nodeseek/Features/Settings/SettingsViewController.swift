@@ -103,12 +103,28 @@ final class DefaultNodeImageAuthorizationPresenter: NodeImageAuthorizationPresen
 class SettingsViewController: UITableViewController {
     private enum Section: Int, CaseIterable {
         case reading
+        case homeCustomization
         case features
         case notifications
         case storage
         case debug
         case about
         case account
+    }
+
+    private enum HomeCustomizationRow: Int, CaseIterable {
+        case toggleHeader
+        case preview
+        case density
+        case titleSize
+        case titleBold
+        case titleMaxLines
+        case showsAvatar
+        case showsAuthorName
+        case showsViewCount
+        case metadataSize
+        case showsSeparator
+        case reset
     }
 
     private enum ReadingRow: Int, CaseIterable {
@@ -147,6 +163,7 @@ class SettingsViewController: UITableViewController {
     private let nodeImageAPIKeyStore: NodeImageAPIKeyStoring
     private let nodeImageAuthorizationPresenter: NodeImageAuthorizationPresenting
     private let textSizeSettings: AppTextSizeSettings
+    private let homeLayoutSettings: HomePostLayoutSettings
     private let signatureDisplaySettings: PostSignatureDisplaySettings
     private let replyPaginationSettings: ReplyPaginationDisplaySettings
     private let imageDimmingSettings: DetailImageDimmingSettings
@@ -166,6 +183,7 @@ class SettingsViewController: UITableViewController {
     private var isLoggedIn = false
     private var isClearingCache = false
     private var isLoggingOut = false
+    private var isHomeCustomizationExpanded = false
 
     init(
         cacheManager: SettingsCacheManaging? = nil,
@@ -176,6 +194,7 @@ class SettingsViewController: UITableViewController {
         nodeImageAPIKeyStore: NodeImageAPIKeyStoring = KeychainNodeImageAPIKeyStore(),
         nodeImageAuthorizationPresenter: NodeImageAuthorizationPresenting? = nil,
         textSizeSettings: AppTextSizeSettings = .shared,
+        homeLayoutSettings: HomePostLayoutSettings = .shared,
         signatureDisplaySettings: PostSignatureDisplaySettings = .shared,
         replyPaginationSettings: ReplyPaginationDisplaySettings = .shared,
         imageDimmingSettings: DetailImageDimmingSettings = .shared,
@@ -203,6 +222,7 @@ class SettingsViewController: UITableViewController {
         self.nodeImageAPIKeyStore = nodeImageAPIKeyStore
         self.nodeImageAuthorizationPresenter = nodeImageAuthorizationPresenter ?? DefaultNodeImageAuthorizationPresenter()
         self.textSizeSettings = textSizeSettings
+        self.homeLayoutSettings = homeLayoutSettings
         self.signatureDisplaySettings = signatureDisplaySettings
         self.replyPaginationSettings = replyPaginationSettings
         self.imageDimmingSettings = imageDimmingSettings
@@ -234,6 +254,7 @@ class SettingsViewController: UITableViewController {
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 72
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "SettingsCell")
+        tableView.register(HomeCustomizationPreviewCell.self, forCellReuseIdentifier: HomeCustomizationPreviewCell.reuseIdentifier)
         refreshCacheSize()
         refreshAccountState()
         refreshPushAuthorizationStatus()
@@ -276,6 +297,8 @@ class SettingsViewController: UITableViewController {
         switch Section(rawValue: section) {
         case .reading:
             return ReadingRow.allCases.count - (imageDimmingSettings.isEnabled ? 0 : 1)
+        case .homeCustomization:
+            return isHomeCustomizationExpanded ? HomeCustomizationRow.allCases.count : 1
         case .features:
             return FeatureRow.allCases.count
         case .notifications:
@@ -297,6 +320,8 @@ class SettingsViewController: UITableViewController {
         switch Section(rawValue: section) {
         case .reading:
             return "阅读"
+        case .homeCustomization:
+            return nil
         case .features:
             return "功能"
         case .notifications:
@@ -318,6 +343,8 @@ class SettingsViewController: UITableViewController {
         switch Section(rawValue: indexPath.section) {
         case .reading:
             return readingCell(for: indexPath)
+        case .homeCustomization:
+            return homeCustomizationCell(for: indexPath)
         case .features:
             return featureCell(for: indexPath)
         case .notifications:
@@ -347,6 +374,8 @@ class SettingsViewController: UITableViewController {
         switch Section(rawValue: indexPath.section) {
         case .reading:
             handleReadingSelection(at: indexPath)
+        case .homeCustomization:
+            handleHomeCustomizationSelection(at: indexPath)
         case .features:
             handleFeatureSelection(at: indexPath)
         case .notifications:
@@ -419,6 +448,241 @@ class SettingsViewController: UITableViewController {
         case .none:
             return UITableViewCell()
         }
+    }
+
+    private func homeCustomizationCell(for indexPath: IndexPath) -> UITableViewCell {
+        let style = homeLayoutSettings.currentStyle
+        switch HomeCustomizationRow(rawValue: indexPath.row) {
+        case .toggleHeader:
+            let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
+            cell.textLabel?.textColor = ReadingColors.text
+            cell.textLabel?.text = "首页自定义"
+            cell.detailTextLabel?.text = homeLayoutSettings.summaryText
+            cell.detailTextLabel?.textColor = .secondaryLabel
+            cell.imageView?.image = UIImage(systemName: "slider.horizontal.3")
+            let chevronName = isHomeCustomizationExpanded ? "chevron.up" : "chevron.down"
+            let chevron = UIImageView(image: UIImage(systemName: chevronName))
+            chevron.tintColor = .secondaryLabel
+            chevron.contentMode = .scaleAspectFit
+            cell.accessoryView = chevron
+            cell.accessibilityIdentifier = "settings-home-customization-header-cell"
+            return cell
+
+        case .preview:
+            guard let cell = tableView.dequeueReusableCell(
+                withIdentifier: HomeCustomizationPreviewCell.reuseIdentifier,
+                for: indexPath
+            ) as? HomeCustomizationPreviewCell else {
+                return UITableViewCell()
+            }
+            cell.configure(with: style)
+            return cell
+
+        case .density:
+            let cell = HomeCustomizationSegmentedCell(style: .default, reuseIdentifier: nil)
+            let densities = HomePostLayoutDensity.allCases
+            cell.configure(
+                title: "排版密度",
+                items: densities.map(\.title),
+                selectedIndex: densities.firstIndex(of: style.density) ?? 2,
+                accessibilityIdentifier: "settings-home-customization-density"
+            ) { [weak self] index in
+                guard let self, densities.indices.contains(index) else { return }
+                self.homeLayoutSettings.setDensity(densities[index])
+                self.refreshHomeCustomizationPreview()
+            }
+            return cell
+
+        case .titleSize:
+            let cell = HomeCustomizationStepperCell(style: .default, reuseIdentifier: nil)
+            let isDefaultSize = style.titlePointSize == HomePostLayoutStyle.defaultTitlePointSize
+            cell.configure(
+                title: "标题大小",
+                valueText: isDefaultSize ? "\(Int(style.titlePointSize)) pt（默认）" : "\(Int(style.titlePointSize)) pt",
+                minimumValue: Double(HomePostLayoutStyle.minimumTitlePointSize),
+                maximumValue: Double(HomePostLayoutStyle.maximumTitlePointSize),
+                value: Double(style.titlePointSize),
+                accessibilityIdentifier: "settings-home-customization-title-size"
+            ) { [weak self] value in
+                guard let self else { return }
+                self.homeLayoutSettings.setTitlePointSize(CGFloat(value))
+                self.refreshHomeCustomizationPreview(includesTitleSize: true)
+            }
+            return cell
+
+        case .titleBold:
+            return makeHomeCustomizationSwitchCell(
+                title: "标题字体加粗",
+                isOn: style.isTitleBold,
+                accessibilityIdentifier: "settings-home-customization-title-bold",
+                action: #selector(homeTitleBoldSwitchChanged(_:))
+            )
+
+        case .titleMaxLines:
+            let cell = HomeCustomizationSegmentedCell(style: .default, reuseIdentifier: nil)
+            let options = HomePostLayoutStyle.lineLimitOptions
+            cell.configure(
+                title: "标题最多行数",
+                items: options.map { $0 == 0 ? "不限" : "\($0)行" },
+                selectedIndex: options.firstIndex(of: style.titleMaxLines) ?? 3,
+                accessibilityIdentifier: "settings-home-customization-title-lines"
+            ) { [weak self] index in
+                guard let self, options.indices.contains(index) else { return }
+                self.homeLayoutSettings.setTitleMaxLines(options[index])
+                self.refreshHomeCustomizationPreview()
+            }
+            return cell
+
+        case .showsAvatar:
+            return makeHomeCustomizationSwitchCell(
+                title: "显示作者头像",
+                isOn: style.showsAvatar,
+                accessibilityIdentifier: "settings-home-customization-show-avatar",
+                action: #selector(homeShowAvatarSwitchChanged(_:))
+            )
+
+        case .showsAuthorName:
+            return makeHomeCustomizationSwitchCell(
+                title: "显示作者名称",
+                isOn: style.showsAuthorName,
+                accessibilityIdentifier: "settings-home-customization-show-author",
+                action: #selector(homeShowAuthorSwitchChanged(_:))
+            )
+
+        case .showsViewCount:
+            return makeHomeCustomizationSwitchCell(
+                title: "显示浏览量",
+                isOn: style.showsViewCount,
+                accessibilityIdentifier: "settings-home-customization-show-views",
+                action: #selector(homeShowViewCountSwitchChanged(_:))
+            )
+
+        case .metadataSize:
+            let cell = HomeCustomizationSegmentedCell(style: .default, reuseIdentifier: nil)
+            let sizes = HomePostMetadataSize.allCases
+            cell.configure(
+                title: "信息栏字号",
+                items: sizes.map(\.title),
+                selectedIndex: sizes.firstIndex(of: style.metadataSize) ?? 1,
+                accessibilityIdentifier: "settings-home-customization-metadata-size"
+            ) { [weak self] index in
+                guard let self, sizes.indices.contains(index) else { return }
+                self.homeLayoutSettings.setMetadataSize(sizes[index])
+                self.refreshHomeCustomizationPreview()
+            }
+            return cell
+
+        case .showsSeparator:
+            return makeHomeCustomizationSwitchCell(
+                title: "显示帖子分割线",
+                isOn: style.showsSeparator,
+                accessibilityIdentifier: "settings-home-customization-show-separator",
+                action: #selector(homeShowSeparatorSwitchChanged(_:))
+            )
+
+        case .reset:
+            let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+            let isDefault = homeLayoutSettings.isDefault
+            cell.textLabel?.text = "恢复默认排版"
+            cell.textLabel?.textAlignment = .center
+            cell.textLabel?.textColor = isDefault ? .secondaryLabel : .systemRed
+            cell.selectionStyle = isDefault ? .none : .default
+            cell.accessibilityIdentifier = "settings-home-customization-reset-cell"
+            return cell
+
+        case .none:
+            return UITableViewCell()
+        }
+    }
+
+    private func makeHomeCustomizationSwitchCell(
+        title: String,
+        isOn: Bool,
+        accessibilityIdentifier: String,
+        action: Selector
+    ) -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        cell.textLabel?.textColor = ReadingColors.text
+        cell.textLabel?.text = title
+        let toggle = UISwitch()
+        toggle.isOn = isOn
+        toggle.accessibilityLabel = title
+        toggle.accessibilityIdentifier = "\(accessibilityIdentifier)-switch"
+        toggle.addTarget(self, action: action, for: .valueChanged)
+        cell.accessoryView = toggle
+        cell.selectionStyle = .none
+        cell.accessibilityIdentifier = accessibilityIdentifier
+        return cell
+    }
+
+    private func handleHomeCustomizationSelection(at indexPath: IndexPath) {
+        switch HomeCustomizationRow(rawValue: indexPath.row) {
+        case .toggleHeader:
+            toggleHomeCustomizationExpanded()
+        case .reset:
+            guard !homeLayoutSettings.isDefault else { return }
+            homeLayoutSettings.reset()
+            tableView.reloadSections(IndexSet(integer: Section.homeCustomization.rawValue), with: .none)
+        default:
+            break
+        }
+    }
+
+    private func toggleHomeCustomizationExpanded() {
+        let section = Section.homeCustomization.rawValue
+        let childPaths = (1..<HomeCustomizationRow.allCases.count).map {
+            IndexPath(row: $0, section: section)
+        }
+        isHomeCustomizationExpanded.toggle()
+        tableView.performBatchUpdates {
+            if isHomeCustomizationExpanded {
+                tableView.insertRows(at: childPaths, with: .fade)
+            } else {
+                tableView.deleteRows(at: childPaths, with: .fade)
+            }
+        }
+        tableView.reloadRows(at: [IndexPath(row: HomeCustomizationRow.toggleHeader.rawValue, section: section)], with: .none)
+    }
+
+    private func refreshHomeCustomizationPreview(includesTitleSize: Bool = false) {
+        guard isHomeCustomizationExpanded else { return }
+        let section = Section.homeCustomization.rawValue
+        var rowsToReload = [
+            IndexPath(row: HomeCustomizationRow.toggleHeader.rawValue, section: section),
+            IndexPath(row: HomeCustomizationRow.preview.rawValue, section: section),
+            IndexPath(row: HomeCustomizationRow.reset.rawValue, section: section)
+        ]
+        if includesTitleSize {
+            rowsToReload.append(IndexPath(row: HomeCustomizationRow.titleSize.rawValue, section: section))
+        }
+        UIView.performWithoutAnimation {
+            tableView.reloadRows(at: rowsToReload, with: .none)
+        }
+    }
+
+    @objc private func homeTitleBoldSwitchChanged(_ sender: UISwitch) {
+        homeLayoutSettings.setTitleBold(sender.isOn)
+        refreshHomeCustomizationPreview()
+    }
+
+    @objc private func homeShowAvatarSwitchChanged(_ sender: UISwitch) {
+        homeLayoutSettings.setShowsAvatar(sender.isOn)
+        refreshHomeCustomizationPreview()
+    }
+
+    @objc private func homeShowAuthorSwitchChanged(_ sender: UISwitch) {
+        homeLayoutSettings.setShowsAuthorName(sender.isOn)
+        refreshHomeCustomizationPreview()
+    }
+
+    @objc private func homeShowViewCountSwitchChanged(_ sender: UISwitch) {
+        homeLayoutSettings.setShowsViewCount(sender.isOn)
+        refreshHomeCustomizationPreview()
+    }
+
+    @objc private func homeShowSeparatorSwitchChanged(_ sender: UISwitch) {
+        homeLayoutSettings.setShowsSeparator(sender.isOn)
+        refreshHomeCustomizationPreview()
     }
 
     private func featureCell(for indexPath: IndexPath) -> UITableViewCell {

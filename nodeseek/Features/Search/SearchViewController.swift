@@ -304,6 +304,7 @@ final class SearchViewController: UIViewController {
 
     private let listView: PostListView = {
         let view = PostListView()
+        view.usesHomeLayoutCustomization = false
         view.isHidden = true
         view.translatesAutoresizingMaskIntoConstraints = false
         return view

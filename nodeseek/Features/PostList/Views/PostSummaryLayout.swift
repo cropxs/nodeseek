@@ -19,12 +19,14 @@ struct PostSummaryLayout: @unchecked Sendable {
         let specialFollowRules: [SpecialFollowKeywordRule]
         /// 搜索结果里要高亮的关键词；首页等普通列表为空。
         var searchHighlightTerms: [String] = []
+        var homeStyle: HomePostLayoutStyle = .default
 
         @MainActor
         static func current(
             width: CGFloat,
             traitCollection: UITraitCollection,
-            searchHighlightTerms: [String] = []
+            searchHighlightTerms: [String] = [],
+            homeStyle: HomePostLayoutStyle = .default
         ) -> Context {
             Context(
                 width: width,
@@ -32,7 +34,8 @@ struct PostSummaryLayout: @unchecked Sendable {
                 userInterfaceStyle: traitCollection.userInterfaceStyle,
                 displayScale: traitCollection.displayScale > 0 ? traitCollection.displayScale : UIScreen.main.scale,
                 specialFollowRules: SpecialFollowKeywordStore.shared.rules,
-                searchHighlightTerms: searchHighlightTerms
+                searchHighlightTerms: searchHighlightTerms,
+                homeStyle: homeStyle
             )
         }
     }
@@ -67,6 +70,10 @@ struct PostSummaryLayout: @unchecked Sendable {
             UITraitCollection(userInterfaceStyle: context.userInterfaceStyle),
             UITraitCollection(displayScale: context.displayScale)
         ])
+        let style = context.homeStyle
+        let titleFont = style.titleFont(pointOffset: context.pointOffset)
+        let metadataFont = style.metadataFont(pointOffset: context.pointOffset)
+
         var title = NSAttributedString()
         var metadata = NSAttributedString()
         traits.performAsCurrent {
@@ -74,24 +81,33 @@ struct PostSummaryLayout: @unchecked Sendable {
                 for: item.post,
                 isVisited: item.isVisited,
                 specialFollowRules: context.specialFollowRules,
-                searchHighlightTerms: context.searchHighlightTerms
+                searchHighlightTerms: context.searchHighlightTerms,
+                font: titleFont
             )
             metadata = PostSummaryText.metadataAttributedText(
                 for: item.post,
-                specialFollowRules: context.specialFollowRules
+                specialFollowRules: context.specialFollowRules,
+                font: metadataFont,
+                showsAuthorName: style.showsAuthorName,
+                showsViewCount: style.showsViewCount
             )
         }
 
-        let inset = Metrics.contentInset
-        let hasAvatar = AuthorDisplayPolicy.isDisplayable(item.post.authorName)
-        let avatarSize = PostListCellStyle.Avatar.size
+        let inset = UIEdgeInsets(
+            top: style.density.verticalInset,
+            left: 16,
+            bottom: style.density.verticalInset,
+            right: 12
+        )
+        let hasAvatar = style.showsAvatar && AuthorDisplayPolicy.isDisplayable(item.post.authorName)
+        let avatarSize = style.density.avatarSize
         let avatarFrame = hasAvatar
             ? CGRect(x: inset.left, y: inset.top, width: avatarSize, height: avatarSize)
             : nil
-        let textX = avatarFrame.map { $0.maxX + PostListCellStyle.Layout.horizontalSpacing } ?? inset.left
+        let textX = avatarFrame.map { $0.maxX + style.density.horizontalSpacing } ?? inset.left
         let textWidth = max(0, context.width - textX - inset.right)
 
-        let titleHeight = pixelCeil(
+        let rawTitleHeight = pixelCeil(
             measurable(title).boundingRect(
                 with: CGSize(width: textWidth, height: CGFloat.greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -99,6 +115,16 @@ struct PostSummaryLayout: @unchecked Sendable {
             ).height,
             scale: context.displayScale
         )
+        let titleHeight: CGFloat
+        if style.titleMaxLines > 0 {
+            let maxLinesHeight = pixelCeil(
+                titleFont.lineHeight * CGFloat(style.titleMaxLines),
+                scale: context.displayScale
+            )
+            titleHeight = min(rawTitleHeight, maxLinesHeight)
+        } else {
+            titleHeight = rawTitleHeight
+        }
         // 元信息只显示一行，按不限宽测出单行高度。
         let metadataHeight = pixelCeil(
             measurable(metadata).boundingRect(
@@ -112,7 +138,7 @@ struct PostSummaryLayout: @unchecked Sendable {
         let titleFrame = CGRect(x: textX, y: inset.top, width: textWidth, height: titleHeight)
         let metadataFrame = CGRect(
             x: textX,
-            y: titleFrame.maxY + Metrics.verticalSpacing,
+            y: titleFrame.maxY + style.density.verticalSpacing,
             width: textWidth,
             height: metadataHeight
         )

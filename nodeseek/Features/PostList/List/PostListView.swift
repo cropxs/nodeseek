@@ -27,6 +27,13 @@ final class PostListView: UIView {
     var onScroll: ((UIScrollView) -> Void)?
 
     var keyboardDismissBackgrounds: [UIView] { [self, tableView, errorStackView] }
+    /// 是否应用“首页自定义”排版样式；首页为 true，搜索等其它页面可设为 false。
+    var usesHomeLayoutCustomization: Bool = true {
+        didSet {
+            guard usesHomeLayoutCustomization != oldValue else { return }
+            applyHomeLayoutStyleUpdate()
+        }
+    }
     /// 搜索页设置后，标题里命中的关键词会高亮；首页不设置，保持为空。
     var searchHighlightTerms: [String] = [] {
         didSet {
@@ -284,7 +291,11 @@ final class PostListView: UIView {
     }
 
     private func setupUI() {
-        PostSummaryText.prewarmSymbolImages()
+        let activeStyle = effectiveHomeLayoutStyle()
+        PostSummaryText.prewarmSymbolImages(
+            titleFont: activeStyle.titleFont(),
+            metadataFont: activeStyle.metadataFont()
+        )
         tableView.dataSource = self
         tableView.delegate = self
         tableView.register(PostSummaryCell.self, forCellReuseIdentifier: PostSummaryCell.reuseIdentifier)
@@ -293,7 +304,7 @@ final class PostListView: UIView {
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = estimatedSkeletonRowHeight
         tableView.backgroundColor = .clear
-        tableView.separatorStyle = .singleLine
+        tableView.separatorStyle = activeStyle.showsSeparator ? .singleLine : .none
         tableView.showsVerticalScrollIndicator = true
         tableView.tableFooterView = loadMoreContainer
         refreshControl.addTarget(self, action: #selector(handlePullToRefresh), for: .valueChanged)
@@ -303,6 +314,12 @@ final class PostListView: UIView {
             self,
             selector: #selector(appTextSizeDidChange(_:)),
             name: AppTextSizeSettings.didChangeNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(homeLayoutSettingsDidChange(_:)),
+            name: HomePostLayoutSettings.didChangeNotification,
             object: nil
         )
         NotificationCenter.default.addObserver(
@@ -353,11 +370,34 @@ final class PostListView: UIView {
             }
             return
         }
+        applyHomeLayoutStyleUpdate()
+    }
+
+    @objc private func homeLayoutSettingsDidChange(_ notification: Notification) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in
+                self?.homeLayoutSettingsDidChange(notification)
+            }
+            return
+        }
+        applyHomeLayoutStyleUpdate()
+    }
+
+    private func applyHomeLayoutStyleUpdate() {
+        let style = effectiveHomeLayoutStyle()
+        tableView.separatorStyle = style.showsSeparator ? .singleLine : .none
         guard displayMode == .content else { return }
-        // 字号变了缓存键会变，先预热再刷新。
-        PostSummaryText.prewarmSymbolImages()
+        // 字号或自定义排版变化后先预热图标缓存再重排。
+        PostSummaryText.prewarmSymbolImages(
+            titleFont: style.titleFont(),
+            metadataFont: style.metadataFont()
+        )
         resetLayoutCache()
         reloadTable()
+    }
+
+    private func effectiveHomeLayoutStyle() -> HomePostLayoutStyle {
+        usesHomeLayoutCustomization ? HomePostLayoutSettings.shared.currentStyle : .default
     }
 
     @objc private func specialFollowKeywordsDidChange(_ notification: Notification) {
@@ -409,7 +449,8 @@ final class PostListView: UIView {
         return .current(
             width: width,
             traitCollection: tableView.traitCollection,
-            searchHighlightTerms: searchHighlightTerms
+            searchHighlightTerms: searchHighlightTerms,
+            homeStyle: effectiveHomeLayoutStyle()
         )
     }
 

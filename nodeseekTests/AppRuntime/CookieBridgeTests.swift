@@ -112,6 +112,22 @@ struct CookieBridgeTests {
         #expect(webStore.cookies.contains { $0.name == "colorscheme" && $0.value == "dark" })
     }
 
+    @Test func importsCloudflareCookiesToBothStoresAndDoesNotOverwriteNewerWebKitCloudflareCookie() async throws {
+        let freshCF = try makeCookie(name: "cf_clearance", value: "fresh-cf", domain: ".nodeseek.com")
+        let staleCF = try makeCookie(name: "cf_clearance", value: "stale-cf", domain: ".nodeseek.com")
+        let webStore = InMemoryWebCookieStore()
+        let urlStorage = try #require(URLSessionConfiguration.ephemeral.httpCookieStorage)
+        let bridge = CookieBridge(webCookieStore: webStore, urlCookieStorage: urlStorage)
+
+        await bridge.importCloudflareCookies([freshCF])
+        #expect(webStore.cookies.first(where: { $0.name == "cf_clearance" })?.value == "fresh-cf")
+        #expect((urlStorage.cookies ?? []).first(where: { $0.name == "cf_clearance" })?.value == "fresh-cf")
+
+        urlStorage.setCookie(staleCF)
+        await bridge.syncURLSessionCookiesToWebView()
+        #expect(webStore.cookies.first(where: { $0.name == "cf_clearance" })?.value == "fresh-cf")
+    }
+
     private func makeCookie(name: String, value: String, domain: String) throws -> HTTPCookie {
         let cookie = HTTPCookie(properties: [
             .domain: domain,

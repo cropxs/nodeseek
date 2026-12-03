@@ -221,7 +221,7 @@ final class NodeImageAuthViewController: UIViewController, WKNavigationDelegate,
             forMainFrameOnly: true
         ))
         webView.configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
-        webView.customUserAgent = WebRequestFingerprint.userAgent
+        WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
         webView.translatesAutoresizingMaskIntoConstraints = false
         loadingIndicator.hidesWhenStopped = true
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false
@@ -240,8 +240,7 @@ final class NodeImageAuthViewController: UIViewController, WKNavigationDelegate,
 
     private func loadAuthorizationPage() {
         loadingIndicator.startAnimating()
-        var request = URLRequest(url: URL(string: "https://www.nodeimage.com/")!)
-        WebRequestFingerprint.applyHTMLHeaders(to: &request)
+        let request = URLRequest(url: URL(string: "https://www.nodeimage.com/")!)
         webView.load(request)
     }
 
@@ -281,7 +280,6 @@ final class NodeImageAuthViewController: UIViewController, WKNavigationDelegate,
         guard navigationAction.targetFrame == nil else { return nil }
 
         let popup = NoBounceWebView(frame: .zero, configuration: configuration)
-        popup.customUserAgent = WebRequestFingerprint.userAgent
         popup.navigationDelegate = self
         popup.uiDelegate = self
         popup.translatesAutoresizingMaskIntoConstraints = false

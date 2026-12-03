@@ -244,8 +244,8 @@ private final class IsolatedAutoCheckInRunner: NSObject, WKNavigationDelegate {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         let webView = NoBounceWebView(frame: .zero, configuration: configuration)
-        // 与主请求保持一致的 User-Agent，避免注入的 cf_clearance 因 UA 不匹配触发过盾。
-        webView.customUserAgent = WebRequestFingerprint.userAgent
+        // 使用真实 WebKit 原生 UA 并同步到主请求，避免伪造 UA 与 JS 指纹不匹配触发过盾。
+        WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
         webView.navigationDelegate = self
         self.webView = webView
 
@@ -264,7 +264,6 @@ private final class IsolatedAutoCheckInRunner: NSObject, WKNavigationDelegate {
 
         var request = URLRequest(url: NodeSeekSite.baseURL)
         request.timeoutInterval = timeoutInterval
-        WebRequestFingerprint.applyHTMLHeaders(to: &request)
 
         let loaded = await loadPage(request: request, in: webView)
         guard loaded else {
