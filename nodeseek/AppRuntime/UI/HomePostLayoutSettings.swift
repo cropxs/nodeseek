@@ -169,7 +169,7 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
                 .flatMap(HomePostLayoutDensity.init(rawValue:)) ?? .standard
             let rawTitleSize = userDefaults.object(forKey: Keys.titlePointSize) as? Double
             let titlePointSize = Self.normalizedTitlePointSize(
-                rawTitleSize.map(CGFloat.init) ?? HomePostLayoutStyle.defaultTitlePointSize
+                rawTitleSize.map { CGFloat($0) } ?? HomePostLayoutStyle.defaultTitlePointSize
             )
             let isTitleBold = userDefaults.object(forKey: Keys.isTitleBold) as? Bool ?? false
             let rawMaxLines = userDefaults.object(forKey: Keys.titleMaxLines) as? Int ?? 0
@@ -305,13 +305,12 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
         lock.withLock {
             mutation()
         }
-        let post = {
-            NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
-        }
         if Thread.isMainThread {
-            post()
+            NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
         } else {
-            DispatchQueue.main.async(execute: post)
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: Self.didChangeNotification, object: self)
+            }
         }
     }
 }

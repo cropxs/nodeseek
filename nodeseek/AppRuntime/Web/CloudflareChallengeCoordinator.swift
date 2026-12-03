@@ -134,7 +134,6 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
 
     deinit {
         pollTask?.cancel()
-        webView.navigationDelegate = nil
     }
 
     override func viewDidLoad() {
