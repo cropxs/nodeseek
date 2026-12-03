@@ -650,6 +650,7 @@ class PostDetailViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         configureNavigationItems()
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             // iPhone Duo 开合或旋转时竖排状态会变，作者标题要跟着挂上或撤下。
             registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
@@ -657,6 +658,7 @@ class PostDetailViewController: UIViewController {
                 self.updateReplyButtonVisibility()
             }
         }
+        #endif
         setupUI()
         presenter.viewDidLoad()
     }
@@ -680,8 +682,12 @@ class PostDetailViewController: UIViewController {
 
     /// 系统把导航栏、Tab 栏竖排在侧边（iPhone Duo 外屏等）。
     var usesVerticalBar: Bool {
+        #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return false }
         return traitCollection.verticalBarEdge != .unspecified
+        #else
+        return false
+        #endif
     }
 
     /// 导航栏竖排时，自定义 titleView 会让系统在顶部额外保留一条横向导航栏，

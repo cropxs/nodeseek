@@ -60,11 +60,13 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         tabBar.tintColor = .label
         tabBar.unselectedItemTintColor = .secondaryLabel
         applyVerticalTabBarTint()
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
                 self.applyVerticalTabBarTint()
             }
         }
+        #endif
         observeNotificationUnreadCount()
         NotificationCenter.default.addObserver(
             self, selector: #selector(applyMailUnreadCount),
@@ -82,9 +84,11 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     /// 根视图着色会传给各页面默认着色的控件，所以只在竖排时设置。
     private func applyVerticalTabBarTint() {
         var usesVerticalBar = false
+        #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             usesVerticalBar = traitCollection.verticalBarEdge != .unspecified
         }
+        #endif
         view.tintColor = usesVerticalBar ? .label : nil
     }
 

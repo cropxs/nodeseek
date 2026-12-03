@@ -65,8 +65,12 @@ class PostListViewController: UIViewController {
     private var isComposeButtonHidden = false
     /// iPhone Duo 外屏等竖排栏场景下，发帖入口改放进系统侧栏。
     private var usesVerticalBar: Bool {
+        #if compiler(>=6.4)
         guard #available(iOS 27.1, *) else { return false }
         return traitCollection.verticalBarEdge != .unspecified
+        #else
+        return false
+        #endif
     }
     /// 本次拖动中上一次切换发帖按钮时的手指位置。
     private var composeDragAnchorY: CGFloat?
@@ -435,11 +439,13 @@ class PostListViewController: UIViewController {
         case .tabs:
             tabScrollView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 12).isActive = true
             installComposeButton()
+            #if compiler(>=6.4)
             if #available(iOS 27.1, *) {
                 registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (self: Self, _) in
                     self.applyComposeEntryPlacement()
                 }
             }
+            #endif
             applyComposeEntryPlacement()
         }
         observeSearchEntrySettings()
