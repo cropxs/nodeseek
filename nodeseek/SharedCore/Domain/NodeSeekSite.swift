@@ -31,11 +31,15 @@ enum NodeSeekSite {
     }
 
     nonisolated static var defaultPostListURL: URL {
+        postListURL(sortBy: "replyTime")
+    }
+
+    nonisolated static func postListURL(sortBy: String) -> URL {
         var components = URLComponents(
             url: baseURL.appendingPathComponent("page-1"),
             resolvingAgainstBaseURL: true
         )
-        components?.queryItems = [URLQueryItem(name: "sortBy", value: "replyTime")]
+        components?.queryItems = [URLQueryItem(name: "sortBy", value: sortBy)]
         return components?.url ?? baseURL.appendingPathComponent("page-1")
     }
 

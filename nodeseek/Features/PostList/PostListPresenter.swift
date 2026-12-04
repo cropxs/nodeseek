@@ -63,6 +63,7 @@ class PostListPresenter: PostListPresenterProtocol {
     }
 
     func viewWillAppear() {
+        view?.renderSortMode(sortPreferenceStore.sortMode)
         refreshNotificationUnreadBadge()
     }
 

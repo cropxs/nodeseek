@@ -201,7 +201,9 @@ struct HiddenWebViewHTMLClient: HTMLClient {
 
 @MainActor
 enum NodeSeekWebViewPrewarmer {
-    private static let defaultPostListURL = NodeSeekSite.defaultPostListURL
+    private static var defaultPostListURL: URL {
+        NodeSeekSite.postListURL(sortBy: PostListSortPreferenceStore.shared.sortMode.rawValue)
+    }
     private static let defaultPostListPreloadWaitInterval: TimeInterval = 0.45
 
     static func prewarm() {
