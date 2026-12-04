@@ -131,6 +131,13 @@ extension PostDetailViewController {
         replyEditorContainer.layoutIfNeeded()
         updateReplyButtonVisibility()
         if view.window != nil {
+            if let pageURL = resolvedDetailURL(), NodeSeekSite.isNodeSeekHost(pageURL) {
+                HiddenWebViewPostActionPageScheduler.prepareIfNeeded(
+                    pageURL: pageURL,
+                    timeoutInterval: 20,
+                    reason: "回复编辑器打开预热"
+                )
+            }
             replyTextView.becomeFirstResponder()
             AppLog.info(.postDetail, "回复编辑器已展示并请求键盘: editorFrame=\(replyEditorContainer.frame), textLength=\(replyTextView.text?.count ?? 0)")
         } else {
@@ -170,7 +177,10 @@ extension PostDetailViewController {
             if allowCachedLogin, await accountRefresher.cachedAccount()?.isLoggedIn == true {
                 guard !Task.isCancelled else { return }
                 action()
-                refreshCachedAccountInBackground(context: context)
+                // 提交评论时不再并发发起隐藏 WebView 首页抓取，避免与评论 POST 争抢同一 Cookie 池并触发安全检查。
+                if context != "sendReply" {
+                    refreshCachedAccountInBackground(context: context)
+                }
                 return
             }
 

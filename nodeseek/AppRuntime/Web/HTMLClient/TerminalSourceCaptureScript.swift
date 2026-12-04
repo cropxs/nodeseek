@@ -10,6 +10,8 @@ enum TerminalSourceCaptureScript {
 
     static let source = #"""
     (() => {
+      const host = window.location.hostname.toLowerCase();
+      if ((host !== 'nodeseek.com' && host !== 'www.nodeseek.com') || !window.location.pathname.startsWith('/post-')) return;
       const attribute = 'data-nodeseek-terminal-source';
       const text = node => {
         if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';

@@ -317,30 +317,41 @@ final class NodeSeekUserContentClient {
 
         var data = Data()
         var statusCode = 0
-        var shouldFallback = false
+        let preferWebView = await MainActor.run {
+            CloudflareRoutingState.shared.shouldPreferWebView()
+        }
+        var shouldFallback = webFallback != nil && preferWebView
 
-        do {
-            let (httpData, urlResponse) = try await session.data(for: request)
-            data = httpData
-            if let httpResponse = urlResponse as? HTTPURLResponse {
-                statusCode = httpResponse.statusCode
-                shouldFallback = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
-                let summary = NetworkDiagnosticRecorder.httpResponseSummary(
-                    httpResponse,
-                    bodyData: shouldFallback || !(200..<300).contains(statusCode) ? data : nil,
-                    elapsedMs: AppLog.elapsedMilliseconds(since: startedAt)
-                )
-                diagnostics.appendStep(url: traceURL, method: method, detail: "HTTP \(summary), needFallback=\(shouldFallback)")
+        if shouldFallback {
+            diagnostics.appendStep(
+                url: traceURL,
+                method: method,
+                detail: "routingState=preferWebView, 跳过HTTP直连"
+            )
+        } else {
+            do {
+                let (httpData, urlResponse) = try await session.data(for: request)
+                data = httpData
+                if let httpResponse = urlResponse as? HTTPURLResponse {
+                    statusCode = httpResponse.statusCode
+                    shouldFallback = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
+                    let summary = NetworkDiagnosticRecorder.httpResponseSummary(
+                        httpResponse,
+                        bodyData: shouldFallback || !(200..<300).contains(statusCode) ? data : nil,
+                        elapsedMs: AppLog.elapsedMilliseconds(since: startedAt)
+                    )
+                    diagnostics.appendStep(url: traceURL, method: method, detail: "HTTP \(summary), needFallback=\(shouldFallback)")
+                }
+            } catch {
+                if UserFacingError.isCancellation(error) { throw error }
+                let errorDetail = NetworkDiagnosticRecorder.errorDescription(error)
+                diagnostics.appendStep(url: traceURL, method: method, detail: "HTTP 异常(\(AppLog.elapsedMilliseconds(since: startedAt))ms): \(errorDetail)")
+                guard webFallback != nil else {
+                    diagnostics.finishFailure(url: traceURL, module: "用户内容API", method: method, summary: errorDetail)
+                    throw error
+                }
+                shouldFallback = true
             }
-        } catch {
-            if UserFacingError.isCancellation(error) { throw error }
-            let errorDetail = NetworkDiagnosticRecorder.errorDescription(error)
-            diagnostics.appendStep(url: traceURL, method: method, detail: "HTTP 异常(\(AppLog.elapsedMilliseconds(since: startedAt))ms): \(errorDetail)")
-            guard webFallback != nil else {
-                diagnostics.finishFailure(url: traceURL, module: "用户内容API", method: method, summary: errorDetail)
-                throw error
-            }
-            shouldFallback = true
         }
 
         if shouldFallback, let webFallback {

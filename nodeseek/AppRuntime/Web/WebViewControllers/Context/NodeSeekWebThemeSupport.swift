@@ -59,7 +59,7 @@ enum NodeSeekWebThemeSupport {
     private static let themeSynchronizationJavaScript = """
     (() => {
       const host = window.location.hostname.toLowerCase();
-      if (host !== 'nodeseek.com' && !host.endsWith('.nodeseek.com')) return;
+      if (host !== 'nodeseek.com' && host !== 'www.nodeseek.com') return;
 
       const media = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
       const preferredScheme = () => media && media.matches ? 'dark' : 'light';

@@ -47,7 +47,11 @@ enum WebViewAPIRequestExecutor {
         }
     }
 
-    static func execute(_ request: URLRequest, timeoutInterval: TimeInterval = 20) async throws -> (Int, Data) {
+    static func execute(
+        _ request: URLRequest,
+        timeoutInterval: TimeInterval = 20,
+        allowInteractiveChallenge: Bool = true
+    ) async throws -> (Int, Data) {
         guard let url = request.url else {
             throw URLError(.badURL)
         }
@@ -72,6 +76,10 @@ enum WebViewAPIRequestExecutor {
                 return (cleanRetry.statusCode, cleanRetry.data)
             }
 
+            guard allowInteractiveChallenge else {
+                return (cleanRetry.statusCode, cleanRetry.data)
+            }
+
             NetworkDiagnosticRecorder.shared.appendStep(
                 url: url,
                 method: method,
@@ -86,6 +94,8 @@ enum WebViewAPIRequestExecutor {
             if solved {
                 await NodeSeekCookieSession().clearTransientChallengeCookies()
                 HiddenWebViewPageActionScheduler.invalidatePreparedPage()
+                HiddenWebViewPostActionPageScheduler.invalidatePreparedPage()
+                CloudflareRoutingState.shared.markPrimaryHitCloudflare()
                 let retried = try await runFetchInWebView(request: request, url: url, timeoutInterval: timeoutInterval)
                 await NodeSeekCookieSession().captureWebViewSession()
                 return (retried.statusCode, retried.data)

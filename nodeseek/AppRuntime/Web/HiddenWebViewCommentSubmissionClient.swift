@@ -56,18 +56,32 @@ enum HiddenWebViewPostActionPageScheduler {
         }
     }
 
+    static func prepareIfNeeded(pageURL: URL, timeoutInterval: TimeInterval, reason: String) {
+        Task {
+            do {
+                try await withPostActionHiddenWebViewLoader(
+                    logMessage: "按需预热帖子动作隐藏 WebView: reason=\(reason), url=\(pageURL.absoluteString)"
+                ) { loader in
+                    try await loader.prepareAutomationPageIfNeeded(
+                        pageURL: pageURL,
+                        timeoutInterval: timeoutInterval,
+                        reason: reason
+                    )
+                }
+            } catch {
+                AppLog.warning(.webView, "帖子动作隐藏 WebView 按需预热失败: reason=\(reason), url=\(pageURL.absoluteString), error=\(error.localizedDescription)")
+            }
+        }
+    }
+
     static func refreshAfterSuccessfulAction(
         pageURL: URL,
         timeoutInterval: TimeInterval,
         actionName: String,
         succeeded: Bool
     ) {
-        guard succeeded else { return }
-        prepare(
-            pageURL: pageURL,
-            timeoutInterval: timeoutInterval,
-            reason: "\(actionName)成功后刷新"
-        )
+        // 操作成功后不再额外并发重抓帖子页，避免与详情刷新请求重叠触发风控。
+        _ = (pageURL, timeoutInterval, actionName, succeeded)
     }
 
     fileprivate static var lockAndChannel: (HiddenWebViewRequestLock, HiddenWebViewChannel) {
@@ -121,7 +135,34 @@ struct HiddenWebViewCommentSubmissionClient {
     func submitComment(postID: Int, content: String, referer: URL) async throws -> CommentAutomationResponse {
         let startedAt = Date()
         AppLog.info(.webView, "HiddenWebViewCommentSubmissionClient 收到评论提交: postID=\(postID), contentLength=\(content.count), timeout=\(Int(timeoutInterval))s")
-        return try await withPostActionHiddenWebViewLoader(
+        let initial = try await submitCommentAttempt(postID: postID, content: content, referer: referer, startedAt: startedAt)
+        guard Self.shouldRecoverFromChallenge(initial) else {
+            return initial
+        }
+
+        AppLog.warning(.webView, "评论提交命中安全检查，清理临时状态后静默重拉页面重试: postID=\(postID), status=\(initial.statusCode.map(String.init) ?? "nil"), reason=\(initial.reason)")
+        await resetChallengeStateBeforeRetry()
+        let cleanRetry = try await submitCommentAttempt(postID: postID, content: content, referer: referer, startedAt: startedAt)
+        guard Self.shouldRecoverFromChallenge(cleanRetry) else {
+            return cleanRetry
+        }
+
+        AppLog.warning(.webView, "评论提交静默重试仍命中安全检查，触发交互式 Cloudflare 验证: postID=\(postID)")
+        let solved = await CloudflareChallengeCoordinator.shared.solveIfNeeded(for: referer)
+        guard solved else {
+            return cleanRetry
+        }
+        await resetChallengeStateBeforeRetry()
+        return try await submitCommentAttempt(postID: postID, content: content, referer: referer, startedAt: startedAt)
+    }
+
+    private func submitCommentAttempt(
+        postID: Int,
+        content: String,
+        referer: URL,
+        startedAt: Date
+    ) async throws -> CommentAutomationResponse {
+        try await withPostActionHiddenWebViewLoader(
             logMessage: "准备通过隐藏 WebView 模拟评论提交: postID=\(postID), referer=\(referer.absoluteString)"
         ) { loader in
             AppLog.info(.webView, "HiddenWebViewCommentSubmissionClient 已拿到 loader，开始提交: postID=\(postID), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
@@ -130,15 +171,33 @@ struct HiddenWebViewCommentSubmissionClient {
                 content: content,
                 timeoutInterval: timeoutInterval
             )
-            HiddenWebViewPostActionPageScheduler.refreshAfterSuccessfulAction(
-                pageURL: referer,
-                timeoutInterval: timeoutInterval,
-                actionName: "评论提交",
-                succeeded: response.ok
-            )
             AppLog.info(.webView, "HiddenWebViewCommentSubmissionClient 提交结束: postID=\(postID), ok=\(response.ok), reason=\(response.reason), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
             return response
         }
+    }
+
+    @MainActor
+    private func resetChallengeStateBeforeRetry() async {
+        CloudflareRoutingState.shared.markPrimaryHitCloudflare()
+        await NodeSeekCookieSession().clearTransientChallengeCookies()
+        HiddenWebViewPostActionPageScheduler.invalidatePreparedPage()
+        HiddenWebViewPageActionScheduler.invalidatePreparedPage()
+    }
+
+    static func shouldRecoverFromChallenge(_ response: CommentAutomationResponse) -> Bool {
+        if response.reason == "challenge" {
+            return true
+        }
+        if response.statusCode == 403 || response.statusCode == 503 {
+            return true
+        }
+        if response.statusCode == 500,
+           let body = response.body,
+           ChallengeDetector.containsCloudflareChallengeHTML(body)
+            || HTMLPayloadInspector.looksLikeHTMLPayload(Data(body.utf8)) {
+            return true
+        }
+        return false
     }
 }
 

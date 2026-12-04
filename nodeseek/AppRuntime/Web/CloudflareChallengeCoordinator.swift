@@ -36,13 +36,15 @@ final class CloudflareChallengeCoordinator {
             return false
         }
 
-        let targetURL = NodeSeekSite.isNodeSeekHost(url) ? url : NodeSeekSite.baseURL
+        let targetURL = NodeSeekSite.isNodeSeekHost(url) && !NodeSeekSite.isWarningHost(url) ? url : NodeSeekSite.baseURL
+        HiddenWebViewLoader.stopAllBackgroundLoads()
         let task = Task<Bool, Never> { @MainActor [weak self] in
             let solved = await self?.presentChallengeSheet(for: targetURL, from: presenter) ?? false
             if !solved {
                 self?.lastUserDismissedAt = Date()
             } else {
                 self?.lastUserDismissedAt = nil
+                CloudflareRoutingState.shared.markPrimaryHitCloudflare()
             }
             return solved
         }
@@ -123,7 +125,7 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         WebRequestFingerprint.configureSafariUserAgent(on: configuration)
-        configuration.userContentController = NodeSeekWebThemeSupport.makeUserContentController()
+        configuration.userContentController = WKUserContentController()
         self.webView = NoBounceWebView(frame: .zero, configuration: configuration)
         super.init(nibName: nil, bundle: nil)
         title = "安全验证"
@@ -246,7 +248,8 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
     private func checkPassedIfReady() async {
         guard !isClosing, !webView.isLoading,
               let currentURL = webView.url,
-              NodeSeekSite.isNodeSeekHost(currentURL) else {
+              NodeSeekSite.isNodeSeekHost(currentURL),
+              !NodeSeekSite.isWarningHost(currentURL) else {
             return
         }
         guard let html = try? await webView.evaluateJavaScript("document.documentElement.outerHTML") as? String else {

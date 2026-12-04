@@ -68,6 +68,7 @@ enum WebRequestFingerprint {
 
     nonisolated static let referer = NodeSeekSite.referer
     nonisolated static let htmlAccept = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+    nonisolated static let jsonAccept = "application/json, text/plain, */*"
     nonisolated static let imageAccept = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8"
 
     nonisolated private static let isPadDevice: Bool = modelIdentifier.lowercased().hasPrefix("ipad")
@@ -91,14 +92,22 @@ enum WebRequestFingerprint {
     nonisolated static func applyHTMLHeaders(to request: inout URLRequest, includeReferer: Bool = false) {
         applyCommonHeaders(to: &request, includeReferer: includeReferer)
         request.setValue(htmlAccept, forHTTPHeaderField: "Accept")
+        request.setValue("1", forHTTPHeaderField: "Upgrade-Insecure-Requests")
+        request.setValue("document", forHTTPHeaderField: "Sec-Fetch-Dest")
+        request.setValue("navigate", forHTTPHeaderField: "Sec-Fetch-Mode")
+        request.setValue(includeReferer ? "same-origin" : "none", forHTTPHeaderField: "Sec-Fetch-Site")
     }
 
     nonisolated static func applyJSONHeaders(to request: inout URLRequest, referer: URL? = nil) {
         applyCommonHeaders(to: &request, includeReferer: true)
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue(jsonAccept, forHTTPHeaderField: "Accept")
+        request.setValue("empty", forHTTPHeaderField: "Sec-Fetch-Dest")
+        request.setValue("cors", forHTTPHeaderField: "Sec-Fetch-Mode")
+        request.setValue("same-origin", forHTTPHeaderField: "Sec-Fetch-Site")
         let method = (request.httpMethod ?? "GET").uppercased()
         if method != "GET" || request.httpBody != nil {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue(NodeSeekSite.baseURL.absoluteString, forHTTPHeaderField: "Origin")
         }
         if let referer {
             request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer")

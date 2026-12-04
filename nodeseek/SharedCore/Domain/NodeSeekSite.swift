@@ -10,6 +10,7 @@ import Foundation
 enum NodeSeekSite {
     nonisolated static let baseURL = URL(string: "https://www.nodeseek.com")!
     nonisolated static let rootHost = "nodeseek.com"
+    nonisolated static let warningHost = "warning.nodeseek.com"
     nonisolated static let allowedCookieDomains = [rootHost]
 
     nonisolated static var referer: String {
@@ -50,5 +51,9 @@ enum NodeSeekSite {
     nonisolated static func isNodeSeekHost(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
         return host == rootHost || host.hasSuffix(".\(rootHost)")
+    }
+
+    nonisolated static func isWarningHost(_ url: URL) -> Bool {
+        url.host?.lowercased() == warningHost
     }
 }

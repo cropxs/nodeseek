@@ -108,6 +108,24 @@ struct AppLogTests {
         }
     }
 
+    @Test func logFileViewControllerIncludesExportButtonAndCreatesShareFile() async throws {
+        try await withTemporaryFileLogging { _ in
+            AppLog.info(.service, "exportable log entry")
+            AppLog.flushFileLogsForTesting()
+
+            let viewController = LogFileViewController()
+            viewController.loadViewIfNeeded()
+
+            let exportButton = viewController.navigationItem.rightBarButtonItems?.first
+            #expect(exportButton?.accessibilityLabel == "导出文件日志")
+
+            let exportedURL = try #require(viewController.exportLogFileURL())
+            defer { try? FileManager.default.removeItem(at: exportedURL) }
+            let exportedContent = try String(contentsOf: exportedURL, encoding: .utf8)
+            #expect(exportedContent.contains("exportable log entry"))
+        }
+    }
+
     private func withTemporaryFileLogging(
         avatarImageLogs: Bool? = nil,
         _ body: (URL) throws -> Void

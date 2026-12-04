@@ -70,7 +70,7 @@ final class NodeSeekAuthorRankClient: PostAuthorRankLoading, PostFloorAuthorRank
     private let baseURL: URL
     private let cookieSession: NodeSeekCookieSessionManaging?
     private let rankCache: AuthorRankMemoryCache
-    private let maxConcurrentRequests = 4
+    private let maxConcurrentRequests = 2
 
     convenience init() {
         self.init(session: .shared, cookieSession: NodeSeekCookieSession(), rankCache: .shared)
@@ -109,14 +109,24 @@ final class NodeSeekAuthorRankClient: PostAuthorRankLoading, PostFloorAuthorRank
         let url = baseURL.appendingPathComponent("api/account/getInfo/\(authorID)")
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
         WebRequestFingerprint.applyJSONHeaders(to: &request, referer: referer)
-        var (data, response) = try await session.data(for: request)
-        var statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if cookieSession != nil,
-           let httpResponse = response as? HTTPURLResponse,
-           WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse) {
-            if let fallback = try? await WebViewAPIRequestExecutor.execute(request) {
+        var data = Data()
+        var statusCode = 0
+        if cookieSession != nil, CloudflareRoutingState.shared.shouldPreferWebView() {
+            if let fallback = try? await WebViewAPIRequestExecutor.execute(request, allowInteractiveChallenge: false) {
                 statusCode = fallback.0
                 data = fallback.1
+            }
+        } else {
+            let (httpData, response) = try await session.data(for: request)
+            data = httpData
+            statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            if cookieSession != nil,
+               let httpResponse = response as? HTTPURLResponse,
+               WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse) {
+                if let fallback = try? await WebViewAPIRequestExecutor.execute(request, allowInteractiveChallenge: false) {
+                    statusCode = fallback.0
+                    data = fallback.1
+                }
             }
         }
         guard (200..<300).contains(statusCode) else {

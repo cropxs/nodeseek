@@ -262,6 +262,92 @@ struct HTMLLoadingStrategyClientTests {
             "prepare-http"
         ])
     }
+
+    @Test func hiddenWebViewLoaderIdentifiesWarningLoopsAndChallengePagesForCleanup() {
+        let warningURL = URL(string: "https://warning.nodeseek.com/secure-check")!
+        let postURL = URL(string: "https://www.nodeseek.com/post-1105943-1")!
+
+        #expect(HiddenWebViewLoader.shouldResolveChallengeImmediately(
+            statusCode: 500,
+            url: postURL,
+            html: "<html><title>安全检查中...</title></html>"
+        ))
+        #expect(HiddenWebViewLoader.shouldResolveChallengeImmediately(
+            statusCode: 200,
+            url: warningURL,
+            html: "<html><title>安全检查中...</title></html>"
+        ))
+        #expect(HiddenWebViewLoader.shouldResolveChallengeImmediately(
+            statusCode: 403,
+            url: postURL,
+            html: "<html><title>NodeSeek | security check</title></html>"
+        ))
+        #expect(HiddenWebViewLoader.shouldResolveChallengeImmediately(
+            statusCode: 403,
+            url: postURL,
+            html: "<html><title>Just a moment...</title></html>"
+        ) == false)
+
+        #expect(HiddenWebViewLoader.shouldClearPageAfterResolve(HTMLResponse(
+            statusCode: 200,
+            headers: [:],
+            finalURL: warningURL,
+            html: "<html><body>ok</body></html>"
+        )))
+        #expect(HiddenWebViewLoader.shouldClearPageAfterResolve(HTMLResponse(
+            statusCode: 403,
+            headers: [:],
+            finalURL: postURL,
+            html: "<html><body>forbidden</body></html>"
+        )))
+        #expect(HiddenWebViewLoader.shouldClearPageAfterResolve(HTMLResponse(
+            statusCode: 200,
+            headers: [:],
+            finalURL: postURL,
+            html: "<html><body><div id='nsk-head'>ok</div></body></html>"
+        )) == false)
+    }
+
+    @Test func commentSubmissionChallengeRecoveryTargetsDefinitiveBlocksOnly() {
+        #expect(HiddenWebViewCommentSubmissionClient.shouldRecoverFromChallenge(
+            CommentAutomationResponse(ok: false, statusCode: 403, reason: "server_error", body: "<title>NodeSeek | security check</title>")
+        ))
+        #expect(HiddenWebViewCommentSubmissionClient.shouldRecoverFromChallenge(
+            CommentAutomationResponse(ok: false, statusCode: 503, reason: "challenge")
+        ))
+        #expect(HiddenWebViewCommentSubmissionClient.shouldRecoverFromChallenge(
+            CommentAutomationResponse(ok: false, statusCode: 500, reason: "server_error", body: "<html><title>安全检查中...</title></html>")
+        ))
+        #expect(HiddenWebViewCommentSubmissionClient.shouldRecoverFromChallenge(
+            CommentAutomationResponse(ok: false, statusCode: 200, reason: "submit_timeout")
+        ) == false)
+        #expect(HiddenWebViewCommentSubmissionClient.shouldRecoverFromChallenge(
+            CommentAutomationResponse(ok: false, statusCode: nil, reason: "network_error")
+        ) == false)
+    }
+
+    @Test func webRequestFingerprintAppliesConsistentSafariFetchHeaders() {
+        let postURL = URL(string: "https://www.nodeseek.com/post-1-1")!
+        var htmlRequest = URLRequest(url: postURL)
+        WebRequestFingerprint.applyHTMLHeaders(to: &htmlRequest, includeReferer: true)
+        #expect(htmlRequest.value(forHTTPHeaderField: "Upgrade-Insecure-Requests") == "1")
+        #expect(htmlRequest.value(forHTTPHeaderField: "Sec-Fetch-Dest") == "document")
+        #expect(htmlRequest.value(forHTTPHeaderField: "Sec-Fetch-Mode") == "navigate")
+        #expect(htmlRequest.value(forHTTPHeaderField: "Sec-Fetch-Site") == "same-origin")
+
+        var apiGet = URLRequest(url: URL(string: "https://www.nodeseek.com/api/notification/unread-count")!)
+        apiGet.httpMethod = "GET"
+        WebRequestFingerprint.applyJSONHeaders(to: &apiGet, referer: postURL)
+        #expect(apiGet.value(forHTTPHeaderField: "Sec-Fetch-Dest") == "empty")
+        #expect(apiGet.value(forHTTPHeaderField: "Sec-Fetch-Mode") == "cors")
+        #expect(apiGet.value(forHTTPHeaderField: "Sec-Fetch-Site") == "same-origin")
+        #expect(apiGet.value(forHTTPHeaderField: "Origin") == nil)
+
+        var apiPost = URLRequest(url: URL(string: "https://www.nodeseek.com/api/notification/mark-viewed")!)
+        apiPost.httpMethod = "POST"
+        WebRequestFingerprint.applyJSONHeaders(to: &apiPost, referer: postURL)
+        #expect(apiPost.value(forHTTPHeaderField: "Origin") == NodeSeekSite.baseURL.absoluteString)
+    }
 }
 
 private actor StrategyEventRecorder {

@@ -22,7 +22,6 @@ class PostDetailRouter: PostDetailRouterProtocol {
         let router = PostDetailRouter()
         let interactor = PostDetailInteractor(
             post: post,
-            actionPagePreparer: WebViewPostActionPagePreparer(),
             page: page
         )
         let presenter = PostDetailPresenter(

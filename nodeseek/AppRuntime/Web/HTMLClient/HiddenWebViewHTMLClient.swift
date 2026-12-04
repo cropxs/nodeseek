@@ -215,8 +215,8 @@ enum NodeSeekWebViewPrewarmer {
     private static let defaultPostListPreloadWaitInterval: TimeInterval = 0.45
 
     static func prewarm() {
+        // 仅初始化 WebKit 进程与原生 Safari UA 捕获，避免启动时向列表接口发出与 URLSession 并发的重复请求。
         _ = HiddenWebViewLoader.shared
-        HiddenWebViewPreloadLoader.shared.preload(url: defaultPostListURL)
     }
 
     static func waitForPreloadIfNeeded(for url: URL) async {
@@ -347,7 +347,9 @@ private final class HiddenWebViewPreloadLoader: NSObject, WKNavigationDelegate {
         timeoutTask = nil
         navigation = nil
         activeURL = nil
+        webView?.stopLoading()
         webView?.navigationDelegate = nil
+        webView?.loadHTMLString("", baseURL: nil)
         webView = nil
         resumeAllPreloadWaiters()
     }
@@ -401,7 +403,14 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
 
     /// 切换账号或退出登录时释放所有常驻隐藏 WebView 页面状态与首页预载，防止旧账号 DOM/CSRF 残留。
     static func invalidateAllSessions() {
+        stopAllBackgroundLoads()
+    }
+
+    /// 立即中止所有隐藏 WebView 的后台加载与自动刷新循环（例如命中 warning.nodeseek.com/secure-check 期间），避免持续重入风控页。
+    static func stopAllBackgroundLoads() {
         HiddenWebViewPreloadLoader.shared.cancelAndReset()
+        HiddenWebViewPostActionPageScheduler.invalidatePreparedPage()
+        HiddenWebViewPageActionScheduler.invalidatePreparedPage()
         shared.invalidateLoadedSession()
         let isolated = Array(isolatedLoaders.values)
         isolatedLoaders.removeAll()
@@ -416,6 +425,23 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         resetForNextRequest()
         detachDebugOverlayIfNeeded()
         detachHiddenWindowHostIfNeeded()
+        webView.loadHTMLString("", baseURL: nil)
+    }
+
+    private func stopAndClearWebView() {
+        timeoutTask?.cancel()
+        htmlPollingTask?.cancel()
+        timeoutTask = nil
+        htmlPollingTask = nil
+        initialURL = nil
+        lastCompletedResponse = nil
+        lastCompletedAt = nil
+        statusCode = 200
+        headers = [:]
+        challengePollCount = 0
+        loadLogID = "idle"
+        loadPhase = "stopped"
+        webView.stopLoading()
         webView.loadHTMLString("", baseURL: nil)
     }
 
@@ -436,8 +462,8 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private let maxAutomationPageReuseAge: TimeInterval = 120
     private var completed = false
     private var challengePollCount = 0
-    private let maxChallengePollCount = 8
-    private let challengePollIntervalNanoseconds: UInt64 = 600_000_000
+    private let maxChallengePollCount = 5
+    private let challengePollIntervalNanoseconds: UInt64 = 500_000_000
     private var debugOverlayConstraints: [NSLayoutConstraint] = []
     private var hiddenHostConstraints: [NSLayoutConstraint] = []
 
@@ -523,6 +549,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         AppLog.info(.webView, "HiddenWebViewLoader 评论提交脚本完成: ok=\(result.ok), status=\(result.statusCode.map(String.init) ?? "nil"), reason=\(result.reason), diagnosticsCount=\(result.diagnostics.count), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
         await cookieSession.captureWebViewSession()
         AppLog.info(.webView, "HiddenWebViewLoader 评论提交后 Cookie 捕获完成: elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -552,6 +579,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             timeoutInterval: timeoutInterval
         )
         await cookieSession.captureWebViewSession()
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -581,6 +609,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             timeoutInterval: timeoutInterval
         )
         await cookieSession.captureWebViewSession()
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -610,6 +639,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             timeoutInterval: timeoutInterval
         )
         await cookieSession.captureWebViewSession()
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -639,6 +669,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             timeoutInterval: timeoutInterval
         )
         await cookieSession.captureWebViewSession()
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -668,6 +699,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             timeoutInterval: timeoutInterval
         )
         await cookieSession.captureWebViewSession()
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -697,6 +729,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             timeoutInterval: timeoutInterval
         )
         await cookieSession.captureWebViewSession()
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -726,6 +759,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             timeoutInterval: timeoutInterval
         )
         await cookieSession.captureWebViewSession()
+        handleAutomationResult(ok: result.ok, statusCode: result.statusCode, body: result.body)
         return result
     }
 
@@ -738,6 +772,32 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             return
         }
         AppLog.info(.webView, "动作页预热完成: reason=\(reason), status=\(response.statusCode), finalURL=\(response.finalURL.absoluteString), htmlLength=\(response.html.count), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
+    }
+
+    func prepareAutomationPageIfNeeded(pageURL: URL, timeoutInterval: TimeInterval, reason: String) async throws {
+        let startedAt = Date()
+        AppLog.info(.webView, "动作页按需预热开始: reason=\(reason), url=\(pageURL.absoluteString)")
+        let response = try await loadAutomationPageIfNeeded(
+            pageURL: pageURL,
+            timeoutInterval: timeoutInterval,
+            actionName: reason
+        )
+        if let challenge = ChallengeDetector().detect(response: response) {
+            AppLog.warning(.webView, "动作页按需预热命中验证: reason=\(reason), kind=\(challenge), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
+            return
+        }
+        AppLog.info(.webView, "动作页按需预热就绪: reason=\(reason), status=\(response.statusCode), finalURL=\(response.finalURL.absoluteString), htmlLength=\(response.html.count), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))")
+    }
+
+    private func handleAutomationResult(ok: Bool, statusCode: Int?, body: String?) {
+        guard !ok || (statusCode ?? 200) >= 400 else { return }
+        lastCompletedResponse = nil
+        lastCompletedAt = nil
+        if statusCode == 403
+            || statusCode == 503
+            || body.map(Self.isChallengePage(html:)) == true {
+            stopAndClearWebView()
+        }
     }
 
     func runPageAutomationScript(
@@ -888,18 +948,20 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard continuation != nil else { return }
         loadPhase = "provisional"
         AppLog.info(.webView, "页面导航开始 id=\(loadLogID), elapsedMs=\(AppLog.elapsedMilliseconds(since: loadStartedAt))")
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        guard continuation != nil else { return }
         loadPhase = "committed"
         AppLog.info(.webView, "页面主文档已提交 id=\(loadLogID), elapsedMs=\(AppLog.elapsedMilliseconds(since: loadStartedAt))")
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        AppLog.info(.webView, "WebView didFinish: \(webView.url?.absoluteString ?? "nil")")
         guard continuation != nil else { return }
+        AppLog.info(.webView, "WebView didFinish: \(webView.url?.absoluteString ?? "nil")")
         loadPhase = "pollingHTML"
         AppLog.info(.webView, "页面加载完成，开始检查 HTML id=\(loadLogID), elapsedMs=\(AppLog.elapsedMilliseconds(since: loadStartedAt))")
         htmlPollingTask?.cancel()
@@ -911,7 +973,12 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
                     let html = try await self.readOuterHTML()
                     let hasUsableContent = ChallengeDetector.containsUsableNodeSeekHTML(html)
                     let isChallengePage = Self.isChallengePage(html: html)
-                    let shouldResolve = !isChallengePage || self.challengePollCount >= self.maxChallengePollCount
+                    let isImmediateWarning = Self.shouldResolveChallengeImmediately(
+                        statusCode: self.statusCode,
+                        url: self.webView.url,
+                        html: html
+                    )
+                    let shouldResolve = !isChallengePage || isImmediateWarning || self.challengePollCount >= self.maxChallengePollCount
 
                     if let initialURL = self.initialURL {
                         NetworkDiagnosticRecorder.shared.appendStep(
@@ -950,6 +1017,10 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         decidePolicyFor navigationResponse: WKNavigationResponse,
         decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
     ) {
+        guard continuation != nil else {
+            decisionHandler(.allow)
+            return
+        }
         if let response = navigationResponse.response as? HTTPURLResponse {
             statusCode = response.statusCode
             headers = response.allHeaderFields.reduce(into: [String: String]()) { result, item in
@@ -1007,28 +1078,59 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private func resolve(_ result: Result<HTMLResponse, Error>) {
         guard !completed, let continuation else { return }
         completed = true
-        timeoutTask?.cancel()
-        htmlPollingTask?.cancel()
-        timeoutTask = nil
-        htmlPollingTask = nil
         self.continuation = nil
 
         switch result {
         case .success(let response):
-            lastCompletedResponse = response
-            lastCompletedAt = Date()
+            timeoutTask?.cancel()
+            htmlPollingTask?.cancel()
+            timeoutTask = nil
+            htmlPollingTask = nil
+            if Self.shouldClearPageAfterResolve(response) {
+                stopAndClearWebView()
+            } else {
+                lastCompletedResponse = response
+                lastCompletedAt = Date()
+            }
             AppLog.info(.webView, "抓取完成: status=\(response.statusCode), htmlLength=\(response.html.count), finalURL=\(response.finalURL.absoluteString)")
             continuation.resume(returning: response)
         case .failure(let error):
-            AppLog.error(.webView, "抓取失败收敛 id=\(loadLogID), phase=\(loadPhase), domain=\((error as NSError).domain), code=\((error as NSError).code), elapsedMs=\(AppLog.elapsedMilliseconds(since: loadStartedAt)), error=\(error.localizedDescription)")
-            if let initialURL {
+            let failedLogID = loadLogID
+            let failedPhase = loadPhase
+            let failedStatus = statusCode
+            let failedStartedAt = loadStartedAt
+            let failedURL = initialURL
+            AppLog.error(.webView, "抓取失败收敛 id=\(failedLogID), phase=\(failedPhase), domain=\((error as NSError).domain), code=\((error as NSError).code), elapsedMs=\(AppLog.elapsedMilliseconds(since: failedStartedAt)), error=\(error.localizedDescription)")
+            stopAndClearWebView()
+            if let failedURL {
                 NetworkDiagnosticRecorder.shared.appendStep(
-                    url: initialURL,
-                    detail: "HiddenWebView 底层失败 phase=\(loadPhase), status=\(statusCode), err=\(NetworkDiagnosticRecorder.errorDescription(error))"
+                    url: failedURL,
+                    detail: "HiddenWebView 底层失败 phase=\(failedPhase), status=\(failedStatus), err=\(NetworkDiagnosticRecorder.errorDescription(error))"
                 )
             }
             continuation.resume(throwing: error)
         }
+    }
+
+    static func shouldResolveChallengeImmediately(statusCode: Int, url: URL?, html: String) -> Bool {
+        if statusCode >= 500 {
+            return true
+        }
+        if let url, NodeSeekSite.isWarningHost(url) {
+            return true
+        }
+        return html.contains("不支持iOS的应用内嵌浏览器")
+            || html.localizedCaseInsensitiveContains("NodeSeek | security check")
+    }
+
+    static func shouldClearPageAfterResolve(_ response: HTMLResponse) -> Bool {
+        if !(200..<300).contains(response.statusCode) {
+            return true
+        }
+        if NodeSeekSite.isWarningHost(response.finalURL) {
+            return true
+        }
+        return isChallengePage(html: response.html)
     }
 
     private func readOuterHTML() async throws -> String {

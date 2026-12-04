@@ -29,6 +29,11 @@ final class LogFileViewController: UIViewController {
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItems = [
             makeBarButton(
+                systemName: "square.and.arrow.up",
+                accessibilityLabel: "导出文件日志",
+                action: #selector(exportButtonTapped(_:))
+            ),
+            makeBarButton(
                 systemName: "trash",
                 accessibilityLabel: "删除文件日志",
                 action: #selector(deleteButtonTapped),
@@ -79,6 +84,44 @@ final class LogFileViewController: UIViewController {
 
     @objc private func copyButtonTapped() {
         UIPasteboard.general.string = textView.text
+    }
+
+    @objc private func exportButtonTapped(_ sender: UIBarButtonItem) {
+        presentLogExport(sourceBarButtonItem: sender)
+    }
+
+    func exportLogFileURL() -> URL? {
+        let logContent = (try? AppLog.fileLogContent()) ?? ""
+        let exportText = logContent.isEmpty ? (textView.text ?? "") : logContent
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let filename = "nodeseek-log-\(formatter.string(from: Date())).txt"
+        let exportURL = FileManager.default.temporaryDirectory.appendingPathComponent(filename)
+        do {
+            try Data(exportText.utf8).write(to: exportURL, options: .atomic)
+            return exportURL
+        } catch {
+            let sourceURL = AppLog.fileLogURL
+            if FileManager.default.fileExists(atPath: sourceURL.path) {
+                return sourceURL
+            }
+            return nil
+        }
+    }
+
+    private func presentLogExport(sourceBarButtonItem: UIBarButtonItem) {
+        let activityItems: [Any]
+        if let fileURL = exportLogFileURL() {
+            activityItems = [fileURL]
+        } else {
+            activityItems = [textView.text ?? ""]
+        }
+        let activityController = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        if let popover = activityController.popoverPresentationController {
+            popover.barButtonItem = sourceBarButtonItem
+        }
+        present(activityController, animated: true)
     }
 
     @objc private func deleteButtonTapped() {

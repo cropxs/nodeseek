@@ -181,48 +181,56 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
         var data: Data = Data()
         var statusCode = 0
         var urlResponse: URLResponse?
-        var shouldFallbackToWebView = false
+        var shouldFallbackToWebView = webFallback != nil && CloudflareRoutingState.shared.shouldPreferWebView()
 
-        do {
-            let (httpData, httpURLResponse) = try await session.data(for: request)
-            data = httpData
-            urlResponse = httpURLResponse
-            if let httpResponse = httpURLResponse as? HTTPURLResponse {
-                statusCode = httpResponse.statusCode
-                let elapsedMs = AppLog.elapsedMilliseconds(since: startedAt)
-                let shouldFallback = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
-                let summary = NetworkDiagnosticRecorder.httpResponseSummary(
-                    httpResponse,
-                    bodyData: shouldFallback ? data : nil,
-                    elapsedMs: elapsedMs
-                )
-                AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), \(summary)")
-                diagnostics.appendStep(
-                    url: traceURL,
-                    method: method,
-                    detail: "HTTP \(summary), needFallback=\(shouldFallback)"
-                )
-                shouldFallbackToWebView = shouldFallback
-            }
-        } catch {
-            if UserFacingError.isCancellation(error) {
-                throw error
-            }
-            let errorDetail = NetworkDiagnosticRecorder.errorDescription(error)
-            AppLog.error(
-                .service,
-                "通知接口请求失败 method=\(method), url=\(target), error=\(error.localizedDescription), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
-            )
+        if shouldFallbackToWebView {
             diagnostics.appendStep(
                 url: traceURL,
                 method: method,
-                detail: "HTTP 异常(\(AppLog.elapsedMilliseconds(since: startedAt))ms): \(errorDetail)"
+                detail: "routingState=preferWebView, 跳过HTTP直连"
             )
-            guard webFallback != nil else {
-                diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: errorDetail)
-                throw error
+        } else {
+            do {
+                let (httpData, httpURLResponse) = try await session.data(for: request)
+                data = httpData
+                urlResponse = httpURLResponse
+                if let httpResponse = httpURLResponse as? HTTPURLResponse {
+                    statusCode = httpResponse.statusCode
+                    let elapsedMs = AppLog.elapsedMilliseconds(since: startedAt)
+                    let shouldFallback = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
+                    let summary = NetworkDiagnosticRecorder.httpResponseSummary(
+                        httpResponse,
+                        bodyData: shouldFallback ? data : nil,
+                        elapsedMs: elapsedMs
+                    )
+                    AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), \(summary)")
+                    diagnostics.appendStep(
+                        url: traceURL,
+                        method: method,
+                        detail: "HTTP \(summary), needFallback=\(shouldFallback)"
+                    )
+                    shouldFallbackToWebView = shouldFallback
+                }
+            } catch {
+                if UserFacingError.isCancellation(error) {
+                    throw error
+                }
+                let errorDetail = NetworkDiagnosticRecorder.errorDescription(error)
+                AppLog.error(
+                    .service,
+                    "通知接口请求失败 method=\(method), url=\(target), error=\(error.localizedDescription), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
+                )
+                diagnostics.appendStep(
+                    url: traceURL,
+                    method: method,
+                    detail: "HTTP 异常(\(AppLog.elapsedMilliseconds(since: startedAt))ms): \(errorDetail)"
+                )
+                guard webFallback != nil else {
+                    diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: errorDetail)
+                    throw error
+                }
+                shouldFallbackToWebView = true
             }
-            shouldFallbackToWebView = true
         }
 
         if shouldFallbackToWebView, let webFallback {
