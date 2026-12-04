@@ -18,7 +18,7 @@ final class DarkBackgroundShadeCell: UITableViewCell {
 
     private let titleLabel: UILabel = {
         let label = UILabel()
-        label.text = "深色背景灰度"
+        label.text = "背景灰度"
         label.font = .preferredFont(forTextStyle: .body)
         label.textColor = ReadingColors.text
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -35,16 +35,16 @@ final class DarkBackgroundShadeCell: UITableViewCell {
 
     private let swatchStackView: UIStackView = {
         let stack = UIStackView()
-        stack.axis = .horizontal
-        stack.alignment = .center
-        stack.distribution = .fillEqually
-        stack.spacing = 10
+        stack.axis = .vertical
+        stack.alignment = .fill
+        stack.distribution = .fill
+        stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
         return stack
     }()
 
     private var onSelectShade: ((DarkBackgroundShade) -> Void)?
-    private var selectedShade: DarkBackgroundShade = .charcoal
+    private var selectedShade: DarkBackgroundShade = .ash
     private var optionViews: [DarkBackgroundShadeOptionView] = []
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -59,6 +59,7 @@ final class DarkBackgroundShadeCell: UITableViewCell {
     func configure(selectedShade: DarkBackgroundShade, onSelect: @escaping (DarkBackgroundShade) -> Void) {
         self.selectedShade = selectedShade
         self.onSelectShade = onSelect
+        titleLabel.textColor = ReadingColors.text
         valueLabel.text = selectedShade.title
         for optionView in optionViews {
             optionView.setSelected(optionView.shade == selectedShade)
@@ -74,11 +75,22 @@ final class DarkBackgroundShadeCell: UITableViewCell {
         contentView.addSubview(valueLabel)
         contentView.addSubview(swatchStackView)
 
-        for shade in DarkBackgroundShade.allCases {
-            let optionView = DarkBackgroundShadeOptionView(shade: shade)
-            optionView.addTarget(self, action: #selector(optionTapped(_:)), for: .touchUpInside)
-            optionViews.append(optionView)
-            swatchStackView.addArrangedSubview(optionView)
+        let allShades = DarkBackgroundShade.allCases
+        let splitIndex = (allShades.count + 1) / 2
+        let rows = [Array(allShades.prefix(splitIndex)), Array(allShades.dropFirst(splitIndex))]
+        for rowShades in rows where !rowShades.isEmpty {
+            let rowStack = UIStackView()
+            rowStack.axis = .horizontal
+            rowStack.alignment = .center
+            rowStack.distribution = .fillEqually
+            rowStack.spacing = 8
+            for shade in rowShades {
+                let optionView = DarkBackgroundShadeOptionView(shade: shade)
+                optionView.addTarget(self, action: #selector(optionTapped(_:)), for: .touchUpInside)
+                optionViews.append(optionView)
+                rowStack.addArrangedSubview(optionView)
+            }
+            swatchStackView.addArrangedSubview(rowStack)
         }
 
         NSLayoutConstraint.activate([
@@ -122,7 +134,6 @@ private final class DarkBackgroundShadeOptionView: UIControl {
     private let checkmarkView: UIImageView = {
         let config = UIImage.SymbolConfiguration(pointSize: 13, weight: .bold)
         let view = UIImageView(image: UIImage(systemName: "checkmark", withConfiguration: config))
-        view.tintColor = .white
         view.isUserInteractionEnabled = false
         view.translatesAutoresizingMaskIntoConstraints = false
         return view
@@ -141,8 +152,9 @@ private final class DarkBackgroundShadeOptionView: UIControl {
         self.shade = shade
         super.init(frame: .zero)
         accessibilityIdentifier = "settings-dark-shade-\(shade.rawValue)"
-        accessibilityLabel = "深色背景灰度 \(shade.title)"
+        accessibilityLabel = "背景灰度 \(shade.title)"
         circleView.backgroundColor = shade.baseColor
+        checkmarkView.tintColor = shade.prefersLightText ? .white : .black
         nameLabel.text = shade.title
 
         addSubview(circleView)
@@ -189,10 +201,11 @@ private final class DarkBackgroundShadeOptionView: UIControl {
         super.traitCollectionDidChange(previousTraitCollection)
         guard traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) else { return }
         updateSelectionBorder()
+        nameLabel.textColor = isSelected ? ReadingColors.text : .secondaryLabel
     }
 
     private func updateSelectionBorder() {
-        let color = isSelected ? UIColor.label : UIColor.separator
+        let color = isSelected ? ReadingColors.text : UIColor.separator
         circleView.layer.borderColor = color.resolvedColor(with: traitCollection).cgColor
         circleView.layer.borderWidth = isSelected ? 2.5 : 1
     }

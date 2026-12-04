@@ -1192,7 +1192,7 @@ struct SettingsViewControllerTests {
         #expect(!PostListHidePinnedSettings(userDefaults: defaults, storageKey: "hide-pinned").hidesPinnedPosts)
     }
 
-    @Test func appAppearanceSettingsControlsManualModeAndFiveNonBlackDarkGrayShades() throws {
+    @Test func appAppearanceSettingsControlsManualModeAndTenGrayShadesWithAdaptiveText() throws {
         let suiteName = "settings-appearance-control-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         let imageDimmingSuite = "settings-dimming-for-appearance-\(UUID().uuidString)"
@@ -1205,32 +1205,56 @@ struct SettingsViewControllerTests {
             hidePinnedDefaults.removePersistentDomain(forName: hidePinnedSuite)
         }
 
-        // 所有 5 档深色背景灰度都不允许为纯黑 #000000
-        #expect(DarkBackgroundShade.allCases.count == 5)
+        // 所有 10 档灰度均以原“浅灰”为最深色（非纯黑），递增至纯白微灰
+        #expect(DarkBackgroundShade.allCases.count == 10)
+        #expect(DarkBackgroundShade.ash.title == "浅灰")
+        var prevRed: CGFloat = 0
         for shade in DarkBackgroundShade.allCases {
             var red: CGFloat = 0
             var green: CGFloat = 0
             var blue: CGFloat = 0
             var alpha: CGFloat = 0
             #expect(shade.baseColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
-            #expect(red > 0 && green > 0 && blue > 0 && alpha == 1)
+            #expect(red >= prevRed && green > 0 && blue > 0 && alpha == 1)
+            prevRed = red
             #expect(shade.elevatedColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
             #expect(red > 0 && green > 0 && blue > 0 && alpha == 1)
         }
+        #expect(!DarkBackgroundShade.mistWhite.prefersLightText)
+        #expect(DarkBackgroundShade.mistWhite.preferredUserInterfaceStyle == .light)
+        #expect(DarkBackgroundShade.ash.prefersLightText)
+        #expect(DarkBackgroundShade.ash.preferredUserInterfaceStyle == .dark)
+
+        let previousSharedShade = AppAppearanceSettings.shared.darkShade
+        let previousCustomActive = AppAppearanceSettings.isCustomShadeActive
+        defer {
+            AppAppearanceSettings.shared.setDarkShade(previousSharedShade)
+            AppAppearanceSettings.setCustomShadeActive(previousCustomActive)
+        }
+        AppAppearanceSettings.shared.setDarkShade(.mistWhite)
+        AppAppearanceSettings.setCustomShadeActive(true)
+        var textRed: CGFloat = 0
+        var textGreen: CGFloat = 0
+        var textBlue: CGFloat = 0
+        var textAlpha: CGFloat = 0
+        let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
+        #expect(ReadingColors.text.resolvedColor(with: darkTraits).getRed(&textRed, green: &textGreen, blue: &textBlue, alpha: &textAlpha))
+        // 太浅的灰度自动使用深色文字而非白色
+        #expect(textRed < 0.25 && textGreen < 0.25 && textBlue < 0.25 && textAlpha == 1)
+
         var bgRed: CGFloat = 0
         var bgGreen: CGFloat = 0
         var bgBlue: CGFloat = 0
         var bgAlpha: CGFloat = 0
-        let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
         #expect(ReadingColors.background.resolvedColor(with: darkTraits).getRed(&bgRed, green: &bgGreen, blue: &bgBlue, alpha: &bgAlpha))
-        #expect(bgRed > 0 && bgGreen > 0 && bgBlue > 0 && bgAlpha == 1)
+        #expect(bgRed > 0.9 && bgGreen > 0.9 && bgBlue > 0.9 && bgAlpha == 1)
         #expect(ReadingColors.groupedBackground.resolvedColor(with: darkTraits).getRed(&bgRed, green: &bgGreen, blue: &bgBlue, alpha: &bgAlpha))
-        #expect(bgRed > 0 && bgGreen > 0 && bgBlue > 0 && bgAlpha == 1)
+        #expect(bgRed > 0.9 && bgGreen > 0.9 && bgBlue > 0.9 && bgAlpha == 1)
 
         let settings = AppAppearanceSettings(userDefaults: defaults)
         #expect(settings.autoSwitchBackground)
         #expect(settings.manualMode == .dark)
-        #expect(settings.darkShade == .charcoal)
+        #expect(settings.darkShade == .ash)
 
         let controller = SettingsViewController(
             cacheManager: FakeSettingsCacheManager(cacheByteSize: 0),
@@ -1251,7 +1275,7 @@ struct SettingsViewControllerTests {
         #expect(autoCell.textLabel?.text == "自动切换背景")
         #expect(autoSwitch.isOn)
 
-        // 关闭自动切换后，出现“外观模式”与（默认深色对应的）“深色背景灰度”
+        // 关闭自动切换后，出现“外观模式”与（默认深色对应的）“背景灰度”
         autoSwitch.isOn = false
         autoSwitch.sendActions(for: .valueChanged)
         #expect(!settings.autoSwitchBackground)
@@ -1266,16 +1290,16 @@ struct SettingsViewControllerTests {
         let shadeCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 12, section: 0))
         #expect(shadeCell.accessibilityIdentifier == "settings-dark-background-shade-cell")
 
-        // 选中第 4 档（柔和）
-        let fourthControl = findControl(
+        // 选中第 10 档（微灰）
+        let tenthControl = findControl(
             in: shadeCell.contentView,
-            accessibilityIdentifier: "settings-dark-shade-\(DarkBackgroundShade.slate.rawValue)"
+            accessibilityIdentifier: "settings-dark-shade-\(DarkBackgroundShade.mistWhite.rawValue)"
         )
-        let targetControl = try #require(fourthControl)
+        let targetControl = try #require(tenthControl)
         targetControl.sendActions(for: .touchUpInside)
-        #expect(settings.darkShade == .slate)
+        #expect(settings.darkShade == .mistWhite)
 
-        // 手动切换到浅色后，“深色背景灰度”收起，仅保留“外观模式”
+        // 手动切换到浅色后，“背景灰度”收起，仅保留“外观模式”
         modeControl.selectedSegmentIndex = 0
         modeControl.sendActions(for: .valueChanged)
         #expect(settings.manualMode == .light)

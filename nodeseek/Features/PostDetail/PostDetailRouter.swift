@@ -85,6 +85,7 @@ class PostDetailRouter: PostDetailRouterProtocol {
             imageSize: { [weak detailVC] url in detailVC?.cachedDetailImageSize(for: url) },
             onImageSize: { [weak detailVC] url, size in detailVC?.cacheDetailImageSize(size, for: url) }
         )
+        sheetVC.overrideUserInterfaceStyle = detailVC.traitCollection.userInterfaceStyle
         sheetVC.modalPresentationStyle = .pageSheet
         if let sheet = sheetVC.sheetPresentationController {
             sheet.detents = Self.readingSheetDetents(for: detailVC.traitCollection)
@@ -98,7 +99,7 @@ class PostDetailRouter: PostDetailRouterProtocol {
 
     static func readingSheetDetents(for traits: UITraitCollection) -> [UISheetPresentationController.Detent] {
         let detents: [UISheetPresentationController.Detent] = [.medium(), .large()]
-        if #available(iOS 26.1, *), traits.userInterfaceStyle == .dark {
+        if #available(iOS 26.1, *), (AppAppearanceSettings.isCustomShadeActive || traits.userInterfaceStyle == .dark) {
             for detent in detents {
                 detent.backgroundEffect = UIColorEffect(color: ReadingColors.background)
             }

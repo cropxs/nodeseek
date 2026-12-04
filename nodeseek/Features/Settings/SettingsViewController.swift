@@ -482,7 +482,8 @@ class SettingsViewController: UITableViewController {
         if !appAppearanceSettings.autoSwitchBackground {
             rows.append(.manualAppearanceMode)
         }
-        if appAppearanceSettings.isDarkActive(for: traitCollection) {
+        let branchTraits = view.window?.traitCollection ?? traitCollection
+        if appAppearanceSettings.isDarkActive(for: branchTraits) {
             rows.append(.darkBackgroundShade)
         }
         return rows
@@ -1038,11 +1039,15 @@ class SettingsViewController: UITableViewController {
     }
 
     @objc private func appAppearanceDidChange(_ notification: Notification) {
+        tableView.tintColor = .label
         AppAppearanceCoordinator.refreshTableViewAppearance(
             tableView,
             backgroundColor: ReadingColors.groupedBackground,
             cellBackgroundColor: ReadingColors.secondaryGroupedBackground
         )
+        UIView.performWithoutAnimation {
+            tableView.reloadData()
+        }
     }
 
     private func homeSearchEntryCell(for indexPath: IndexPath) -> UITableViewCell {

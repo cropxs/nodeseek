@@ -17,7 +17,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
 
-        let window = UIWindow(windowScene: windowScene)
+        let window = AppAppearanceWindow(windowScene: windowScene)
         self.window = window
         AppAppearanceCoordinator.apply(to: window)
         let appDelegate = UIApplication.shared.delegate as? AppDelegate
@@ -29,6 +29,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             let placeholder = UIViewController()
             placeholder.view = logo
             window.rootViewController = placeholder
+            AppAppearanceCoordinator.apply(to: window)
             launchTask = Task { @MainActor [weak self] in
                 await preparation.value
                 guard !Task.isCancelled else { return }
@@ -44,12 +45,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-DetailTextKitPrototype") {
             window.rootViewController = UINavigationController(rootViewController: DetailMarkdownPrototypeController.demo())
+            AppAppearanceCoordinator.apply(to: window)
             return
         }
         #endif
         appRouter.window = window
         let launchedFromPush = connectionOptions.notificationResponse != nil || !connectionOptions.urlContexts.isEmpty
         window.rootViewController = appRouter.makeRootViewController()
+        AppAppearanceCoordinator.apply(to: window)
 
         // 窗口显示后异步预热 WebView，供验证页回退使用；推送冷启动不弹引导，避免挡住跳转。
         DispatchQueue.main.async { [weak self, weak window] in
