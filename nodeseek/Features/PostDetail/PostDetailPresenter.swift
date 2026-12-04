@@ -664,6 +664,11 @@ extension PostDetailPresenter: PostDetailInteractorOutput {
         view?.updateAuthorRiskWarning(postID: postID, isVisible: isVisible)
     }
 
+    func didLoadAuthorRanks(_ ranks: [Int: Int]) {
+        guard ranks.isEmpty == false else { return }
+        view?.updateAuthorRanks(ranks)
+    }
+
     func didLoadPostDetail(_ response: PostDetailResponse) {
         if let stalePage = staleInFlightPage, activeCommentPageRequest == nil {
             let loaded = max(1, response.detail.page)

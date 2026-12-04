@@ -39,7 +39,9 @@ class PostDetailInteractor: PostDetailInteractorInput {
     private let sessionStore: NodeSeekSessionStore
     private let actionPagePreparer: PostDetailActionPagePreparing
     private let authorRankLoader: PostAuthorRankLoading
+    private let floorRankLoader: PostFloorAuthorRankLoading
     private var warningLookupTask: Task<Void, Never>?
+    private var floorRankLookupTask: Task<Void, Never>?
     private var warningLookupAuthorID: Int?
     private var currentActionPageURL: URL?
     private var didPrepareInitialActionPage = false
@@ -58,6 +60,7 @@ class PostDetailInteractor: PostDetailInteractorInput {
         commentDislikeSubmitter: CommentDislikeSubmitting? = nil,
         actionPagePreparer: PostDetailActionPagePreparing = NoopPostDetailActionPagePreparer(),
         authorRankLoader: PostAuthorRankLoading? = nil,
+        floorRankLoader: PostFloorAuthorRankLoading? = nil,
         page: Int = 1,
         sessionStore: NodeSeekSessionStore = .shared,
         threadedReplyCoordinator: ThreadedReplyCoordinator? = nil
@@ -77,6 +80,7 @@ class PostDetailInteractor: PostDetailInteractorInput {
         self.sessionStore = sessionStore
         self.actionPagePreparer = actionPagePreparer
         self.authorRankLoader = authorRankLoader ?? NodeSeekAuthorRankClient()
+        self.floorRankLoader = floorRankLoader ?? NodeSeekAuthorRankClient()
         if let threadedReplyCoordinator {
             self.threadedReplyCoordinator = threadedReplyCoordinator
         } else if let post {
@@ -97,6 +101,7 @@ class PostDetailInteractor: PostDetailInteractorInput {
 
     deinit {
         warningLookupTask?.cancel()
+        floorRankLookupTask?.cancel()
     }
     
     // MARK: - Methods
@@ -127,6 +132,7 @@ class PostDetailInteractor: PostDetailInteractorInput {
                 await MainActor.run {
                     presenter?.didLoadPostDetail(PostDetailResponse(detail: detail))
                     loadAuthorRiskWarning(for: detail, referer: actionPageURL)
+                    loadFloorAuthorRanks(for: detail, referer: actionPageURL)
                 }
             } catch {
                 await MainActor.run {
@@ -176,6 +182,40 @@ class PostDetailInteractor: PostDetailInteractorInput {
                 self.warningLookupTask = nil
                 self.warningLookupAuthorID = nil
             }
+        }
+    }
+
+    private func loadFloorAuthorRanks(for detail: PostDetail, referer: URL) {
+        var uids: [Int] = []
+        var seen = Set<Int>()
+        if let opUID = NodeSeekAuthorRankClient.extractAuthorID(from: detail.authorProfileURL),
+           seen.insert(opUID).inserted {
+            uids.append(opUID)
+        }
+        for comment in detail.comments {
+            if let uid = NodeSeekAuthorRankClient.extractAuthorID(from: comment.authorProfileURL),
+               seen.insert(uid).inserted {
+                uids.append(uid)
+            }
+        }
+        guard uids.isEmpty == false else { return }
+
+        let cached = floorRankLoader.cachedRanks(for: uids)
+        if cached.isEmpty == false {
+            presenter?.didLoadAuthorRanks(cached)
+        }
+
+        let missing = uids.filter { cached[$0] == nil }
+        guard missing.isEmpty == false else { return }
+
+        floorRankLookupTask?.cancel()
+        let loader = floorRankLoader
+        floorRankLookupTask = Task { @MainActor [weak self] in
+            let loaded = await loader.loadRanks(authorIDs: missing, referer: referer)
+            guard let self, Task.isCancelled == false else { return }
+            self.floorRankLookupTask = nil
+            guard loaded.isEmpty == false else { return }
+            self.presenter?.didLoadAuthorRanks(loaded)
         }
     }
 

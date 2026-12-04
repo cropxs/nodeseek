@@ -985,6 +985,21 @@ struct SettingsViewControllerTests {
         )
         #expect(message.contains("【网络调试诊断】"))
         #expect(message.contains("HTTP 异常: timedOut"))
+
+        AppLog.info(.service, "测试最近日志输出_diag_marker")
+        let exportedText = NetworkDiagnosticRecorder.shared.exportReportText()
+        #expect(exportedText.contains("【运行环境与 Cookie 状态】"))
+        #expect(exportedText.contains("【最近运行日志 (内存环形缓冲)】"))
+        #expect(exportedText.contains("测试最近日志输出_diag_marker"))
+
+        let fileURL = try #require(NetworkDiagnosticRecorder.shared.exportDiagnosticsFileURL())
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let fileContent = try String(contentsOf: fileURL, encoding: .utf8)
+        #expect(fileContent.contains("HTTP 异常: timedOut"))
+
+        let diagnosticsVC = NetworkDiagnosticsViewController()
+        diagnosticsVC.loadViewIfNeeded()
+        #expect(diagnosticsVC.navigationItem.rightBarButtonItems?.contains(where: { $0.accessibilityLabel == "导出诊断报告" }) == true)
     }
 
     @Test func nodeImageCellShowsCancelAuthorizationWhenAPIKeyExists() throws {

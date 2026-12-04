@@ -505,11 +505,12 @@ struct PostDetailViewControllerTests {
         #expect(viewController.comments.count == 5)
     }
 
-    @Test func footerRefreshButtonAppearsAtEndAndTapsPresenter() async throws {
+    @Test func footerPullUpTriggersRefreshAtEndAndHidesRefreshButton() async throws {
         let presenter = SpyPostDetailPresenter()
         let viewController = PostDetailViewController(presenter: presenter)
 
         viewController.loadViewIfNeeded()
+        viewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
         viewController.render(detail: PostDetail(
             id: "703863",
             title: "详情标题",
@@ -526,13 +527,62 @@ struct PostDetailViewControllerTests {
         await waitForDetailContent(in: viewController, expectedRowCount: 3)
 
         let button = try #require(viewController.loadMoreCommentsContainer.firstButton(accessibilityIdentifier: "post-detail-refresh-comments-at-end-button"))
-        #expect(button.isHidden == false)
-        let title = try #require(button.configuration?.attributedTitle).characters
-        #expect(String(title).hasPrefix(DetailListStrings.text("comments-end")))
-        #expect(String(title).hasSuffix(DetailListStrings.text("comments-refresh")))
+        #expect(button.isHidden == true)
+        #expect(viewController.loadMoreCommentsHintLabel.isHidden == false)
+        #expect(viewController.loadMoreCommentsHintLabel.text == "上拉检查新评论")
 
-        button.sendActions(for: .touchUpInside)
+        let scrollView = viewController.collectionList.view
+        scrollView.layoutIfNeeded()
+        let maxOffsetY = max(
+            -scrollView.adjustedContentInset.top,
+            scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height
+        )
+        viewController.collectionList.scrollViewWillBeginDragging(scrollView)
+        scrollView.contentOffset.y = maxOffsetY + 24
+        viewController.collectionList.scrollViewDidScroll(scrollView)
+        viewController.collectionList.scrollViewDidEndDragging(scrollView, willDecelerate: false)
         #expect(presenter.didTapRefreshCommentsAtEndCount == 1)
+    }
+
+    @Test func authorRanksRenderBehindOPAndCommentIDs() async throws {
+        let presenter = SpyPostDetailPresenter()
+        let viewController = PostDetailViewController(presenter: presenter)
+
+        viewController.loadViewIfNeeded()
+        viewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        viewController.render(detail: PostDetail(
+            id: "703863",
+            title: "详情标题",
+            authorName: "opUser",
+            authorProfileURL: URL(string: "https://www.nodeseek.com/space/101"),
+            avatarURL: nil,
+            metadataText: "1min ago · 日常",
+            contentHTML: "<p>正文</p>",
+            comments: [
+                Comment(
+                    id: "1",
+                    authorName: "replyUser",
+                    authorProfileURL: URL(string: "https://www.nodeseek.com/space/202"),
+                    avatarURL: nil,
+                    floorText: "#1",
+                    createdAtText: "1min ago",
+                    contentHTML: "<p>回复</p>"
+                )
+            ],
+            page: 1,
+            pagination: nil
+        ))
+        await waitForDetailContent(in: viewController, expectedRowCount: 3)
+
+        viewController.updateAuthorRanks([101: 3, 202: 5])
+        viewController.collectionList.view.layoutIfNeeded()
+
+        let rankLabels = viewController.collectionList.view.visibleCells
+            .compactMap { $0 as? DetailFloorListCell }
+            .flatMap { cell in
+                cell.contentView.allSubviews(of: AuthorRankBadgeLabel.self).filter { !$0.isHidden }
+            }
+        #expect(rankLabels.compactMap(\.text) == ["Lv.3", "Lv.5"])
     }
 
     @Test func refreshingCurrentCommentPageDiffsRowsWithoutReplacingHeader() async throws {

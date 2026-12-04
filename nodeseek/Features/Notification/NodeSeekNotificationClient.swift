@@ -189,13 +189,20 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
             urlResponse = httpURLResponse
             if let httpResponse = httpURLResponse as? HTTPURLResponse {
                 statusCode = httpResponse.statusCode
-                AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), status=\(httpResponse.statusCode), contentType=\(httpResponse.mimeType ?? "nil"), bytes=\(data.count), redirected=\(httpResponse.url != request.url)")
+                let elapsedMs = AppLog.elapsedMilliseconds(since: startedAt)
+                let shouldFallback = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
+                let summary = NetworkDiagnosticRecorder.httpResponseSummary(
+                    httpResponse,
+                    bodyData: shouldFallback ? data : nil,
+                    elapsedMs: elapsedMs
+                )
+                AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), \(summary)")
                 diagnostics.appendStep(
                     url: traceURL,
                     method: method,
-                    detail: "HTTP status=\(httpResponse.statusCode), mime=\(httpResponse.mimeType ?? "nil"), bytes=\(data.count), \(AppLog.elapsedMilliseconds(since: startedAt))ms"
+                    detail: "HTTP \(summary), needFallback=\(shouldFallback)"
                 )
-                shouldFallbackToWebView = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
+                shouldFallbackToWebView = shouldFallback
             }
         } catch {
             if UserFacingError.isCancellation(error) {
@@ -225,6 +232,11 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
                 let fallbackResult = try await webFallback(request)
                 statusCode = fallbackResult.0
                 data = fallbackResult.1
+                diagnostics.appendStep(
+                    url: traceURL,
+                    method: method,
+                    detail: "WebView fetch 返回 status=\(statusCode), bytes=\(data.count), body=[\(NetworkDiagnosticRecorder.bodyPreview(from: data, maxLength: 160))]"
+                )
             } catch {
                 if UserFacingError.isCancellation(error) {
                     throw error
@@ -257,19 +269,29 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
             return decoded
         } catch {
             let status = statusCode > 0 ? String(statusCode) : httpStatusDescription(from: urlResponse)
+            let preview = NetworkDiagnosticRecorder.bodyPreview(from: data, maxLength: 200)
             AppLog.error(
                 .service,
-                "通知接口解析失败 method=\(method), url=\(target), status=\(status), bytes=\(data.count), responseType=\(Response.self), error=\(error.localizedDescription), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
+                "通知接口解析失败 method=\(method), url=\(target), status=\(status), bytes=\(data.count), responseType=\(Response.self), error=\(error.localizedDescription), preview=[\(preview)], elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
             )
-            diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: "JSON解析失败(status=\(status), bytes=\(data.count)): \(error.localizedDescription)")
+            diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: "JSON解析失败(status=\(status), bytes=\(data.count), body=[\(preview)]): \(error.localizedDescription)")
             throw NodeSeekNotificationClientError.invalidData
         }
     }
 
     private func logBusinessFailure(for request: URLRequest, message: String?) {
+        let traceURL = request.url ?? baseURL
+        let method = request.notificationLogMethod
+        let detail = "业务失败 success=false, message=\(message ?? "nil")"
         AppLog.warning(
             .service,
-            "通知接口业务失败 method=\(request.notificationLogMethod), url=\(request.notificationLogURL), message=\(message ?? "nil")"
+            "通知接口业务失败 method=\(method), url=\(request.notificationLogURL), message=\(message ?? "nil")"
+        )
+        NetworkDiagnosticRecorder.shared.finishFailure(
+            url: traceURL,
+            module: "通知API",
+            method: method,
+            summary: detail
         )
     }
 

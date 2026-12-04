@@ -175,7 +175,15 @@ struct HiddenWebViewHTMLClient: HTMLClient {
     }
 
     private func load(request: URLRequest) async throws -> HTMLResponse {
+        let lockWaitStart = Date()
+        if let url = request.url {
+            NetworkDiagnosticRecorder.shared.appendStep(url: url, detail: "HiddenWebView 请求排队 channel=\(String(describing: channel))")
+        }
         try await requestLock.acquire()
+        if let url = request.url {
+            let waitMs = AppLog.elapsedMilliseconds(since: lockWaitStart)
+            NetworkDiagnosticRecorder.shared.appendStep(url: url, detail: "HiddenWebView 获得通道 wait=\(waitMs)ms")
+        }
         do {
             try Task.checkCancellation()
             AppLog.info(.webView, "准备通过隐藏 WebView 抓取 HTML: \(request.url?.absoluteString ?? "nil")")
@@ -467,6 +475,12 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             .sorted() ?? []
         AppLog.info(.webView, "已同步 Cookie 到 WebView，cookieCount=\(cookieNames.count)")
         AppLog.debug(.account, "webview: cookies count=\(cookieNames.count) names=\(cookieNames.joined(separator: ","))")
+        if let url = request.url {
+            NetworkDiagnosticRecorder.shared.appendStep(
+                url: url,
+                detail: "HiddenWebView Cookie准备 count=\(cookieNames.count) [\(cookieNames.joined(separator: ","))]"
+            )
+        }
 
         return try await withCheckedThrowingContinuation { continuation in
             self.continuation = continuation
@@ -884,6 +898,13 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
                     let isChallengePage = Self.isChallengePage(html: html)
                     let shouldResolve = !isChallengePage || self.challengePollCount >= self.maxChallengePollCount
 
+                    if let initialURL = self.initialURL {
+                        NetworkDiagnosticRecorder.shared.appendStep(
+                            url: initialURL,
+                            detail: "HiddenWebView 轮询[\(self.challengePollCount)] usable=\(hasUsableContent), challenge=\(isChallengePage), len=\(html.utf8.count)"
+                        )
+                    }
+
                     if hasUsableContent || shouldResolve {
                         AppLog.info(.webView, "结束轮询，challenge 状态: \(isChallengePage), usableContent: \(hasUsableContent), pollCount: \(self.challengePollCount)")
                         await self.cookieSession.captureWebViewSession()
@@ -921,6 +942,14 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
                 result[key] = String(describing: item.value)
             }
             AppLog.info(.webView, "收到响应: status=\(response.statusCode), url=\(response.url?.absoluteString ?? "nil")")
+            if let initialURL {
+                let cfRay = headers.first { $0.key.caseInsensitiveCompare("cf-ray") == .orderedSame }?.value
+                let cfMitigated = headers.first { $0.key.caseInsensitiveCompare("cf-mitigated") == .orderedSame }?.value
+                var detail = "HiddenWebView decidePolicy status=\(response.statusCode), url=\(response.url?.absoluteString ?? "nil")"
+                if let cfRay { detail += ", cf-ray=\(cfRay)" }
+                if let cfMitigated { detail += ", cf-mitigated=\(cfMitigated)" }
+                NetworkDiagnosticRecorder.shared.appendStep(url: initialURL, detail: detail)
+            }
         }
         decisionHandler(.allow)
     }

@@ -1715,6 +1715,12 @@ final class NetworkDiagnosticsViewController: UIViewController {
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(
+                image: UIImage(systemName: "square.and.arrow.up"),
+                style: .plain,
+                target: self,
+                action: #selector(exportTapped)
+            ),
+            UIBarButtonItem(
                 image: UIImage(systemName: "trash"),
                 style: .plain,
                 target: self,
@@ -1733,6 +1739,7 @@ final class NetworkDiagnosticsViewController: UIViewController {
                 action: #selector(refreshTapped)
             )
         ]
+        navigationItem.rightBarButtonItems?.first?.accessibilityLabel = "导出诊断报告"
         view.addSubview(textView)
         NSLayoutConstraint.activate([
             textView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -1758,6 +1765,38 @@ final class NetworkDiagnosticsViewController: UIViewController {
     @objc private func clearTapped() {
         NetworkDiagnosticRecorder.shared.clear()
         reloadContent()
+    }
+
+    @objc private func exportTapped(_ sender: UIBarButtonItem) {
+        presentNetworkDiagnosticExport(sourceBarButtonItem: sender)
+    }
+}
+
+@MainActor
+extension UIViewController {
+    func presentNetworkDiagnosticExport(
+        sourceBarButtonItem: UIBarButtonItem? = nil,
+        sourceView: UIView? = nil
+    ) {
+        let activityItems: [Any]
+        if let fileURL = NetworkDiagnosticRecorder.shared.exportDiagnosticsFileURL() {
+            activityItems = [fileURL]
+        } else {
+            activityItems = [NetworkDiagnosticRecorder.shared.exportReportText()]
+        }
+        let activityController = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        if let popover = activityController.popoverPresentationController {
+            if let sourceBarButtonItem {
+                popover.barButtonItem = sourceBarButtonItem
+            } else if let sourceView {
+                popover.sourceView = sourceView
+                popover.sourceRect = sourceView.bounds
+            } else {
+                popover.sourceView = view
+                popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
+            }
+        }
+        present(activityController, animated: true)
     }
 }
 

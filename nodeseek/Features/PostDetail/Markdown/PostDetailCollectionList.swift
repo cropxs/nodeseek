@@ -28,6 +28,9 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
     private let cache = NSCache<NSString, CachedText>()
     private var requestedPage: Int?
     private var retryOnNextDrag = false
+    private var maxBottomOvershoot: CGFloat = 0
+    private var isDraggingForPullUp = false
+    private let pullUpRefreshThreshold: CGFloat = 18
     private var userScrollInProgress = false
     private var lastOffsetY: CGFloat = 0
     private var queuedRows: [(row: PostDetailViewController.DetailRow, key: String)] = []
@@ -218,6 +221,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         var floor: String?
         var signature: String?
         var comment: Comment?
+        var authorRank: Int?
         switch row {
         case .header:
             let header = page.currentHeaderContent!
@@ -225,6 +229,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             title = header.title
             requiredLevel = header.requiredReadingLevel
             author = header.authorName
+            authorRank = page.authorRank(forProfileURL: header.authorProfileURL)
             badges = header.authorBadgeTexts
             showsRiskWarning = page.authorRiskWarningPostID == header.postID
             time = header.metadataText
@@ -234,6 +239,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             comment = value
             source = .init(comment: value)
             author = value.authorName
+            authorRank = page.authorRank(forProfileURL: value.authorProfileURL)
             badges = value.authorBadgeTexts
             isPoster = value.isPoster
             isHot = value.isHot
@@ -289,7 +295,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         } else {
             cell.configureThreadEntry(floor: nil, perform: nil)
         }
-        cell.configureHeader(title: title, requiredLevel: requiredLevel, name: author, isPoster: isPoster, badges: badges, time: time,
+        cell.configureHeader(title: title, requiredLevel: requiredLevel, name: author, authorRank: authorRank, isPoster: isPoster, badges: badges, time: time,
                              floor: floor, isHot: isHot, showsRiskWarning: showsRiskWarning)
         let sourceFloor = comment.flatMap(CommentReplyRelationParser.floorNumber(for:)) ?? 0
         cell.body.onLink = { [weak page] in page?.handleContentLinkTap($0, floor: sourceFloor) }
@@ -420,6 +426,30 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         }
     }
 
+    func updateAuthorRanks(_ ranks: [Int: Int]) {
+        guard let page, ranks.isEmpty == false else { return }
+        for (row, key) in zip(rows, keys) {
+            let profileURL: URL?
+            switch row {
+            case .header:
+                profileURL = page.currentHeaderContent?.authorProfileURL
+            case .comment(let index):
+                profileURL = page.comments[index].authorProfileURL
+            default:
+                continue
+            }
+            guard let uid = NodeSeekAuthorRankClient.extractAuthorID(from: profileURL),
+                  let rank = ranks[uid],
+                  let path = data.indexPath(for: key),
+                  let cell = view.cellForItem(at: path) as? DetailFloorListCell,
+                  cell.request?.id == key else { continue }
+            cell.applyAuthorRank(rank)
+            if !cell.frame.isEmpty {
+                updateHeight(cell, key: key)
+            }
+        }
+    }
+
     func refreshHeader() {
         guard let key = keys.first(where: { $0.hasPrefix("post-") }) else { return }
         refresh(key)
@@ -518,11 +548,24 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         (cell as? DetailFloorListCell)?.refreshPlayback()
     }
 
+    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        maxBottomOvershoot = 0
+        isDraggingForPullUp = true
+    }
+
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         if !queuedRows.isEmpty || refreshQueuedBanner {
             DispatchQueue.main.async { [weak self] in self?.flushAppendIfPossible() }
         }
         if scrollView.contentOffset.y > lastOffsetY { scheduleBatchFetchCheck() }
+        if isDraggingForPullUp || scrollView.isDragging {
+            let minOffsetY = -scrollView.adjustedContentInset.top
+            let maxOffsetY = max(minOffsetY, scrollView.contentSize.height + scrollView.adjustedContentInset.bottom - scrollView.bounds.height)
+            let overshoot = scrollView.contentOffset.y - maxOffsetY
+            if overshoot > maxBottomOvershoot {
+                maxBottomOvershoot = overshoot
+            }
+        }
         lastOffsetY = scrollView.contentOffset.y
         page?.scrollViewDidScroll(scrollView)
         for case let floor as DetailFloorListCell in view.visibleCells { floor.refreshPlayback() }
@@ -536,8 +579,24 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        isDraggingForPullUp = false
+        let overshoot = maxBottomOvershoot
+        maxBottomOvershoot = 0
+        if overshoot >= pullUpRefreshThreshold {
+            triggerPullUpRefreshAtEndIfEligible()
+        }
         if !decelerate { finishUserScroll() }
         page?.scrollViewDidEndDragging(scrollView, willDecelerate: decelerate)
+    }
+
+    private func triggerPullUpRefreshAtEndIfEligible() {
+        guard let page,
+              page.displayMode == .content,
+              !page.loadingIndicator.isAnimating,
+              !page.loadMoreCommentsIndicator.isAnimating,
+              page.pagination?.nextPage == nil,
+              page.comments.isEmpty == false else { return }
+        page.presenter.didTapRefreshCommentsAtEnd()
     }
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         finishUserScroll()

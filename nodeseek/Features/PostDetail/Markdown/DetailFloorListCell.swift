@@ -31,11 +31,14 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
     private let threadButton = UIButton(type: .system)
     private let floorNumber = UILabel()
     private let timestamp = UILabel()
+    private let opMetaLabel = UILabel()
+    private let rankBadge = AuthorRankBadgeLabel()
     private let posterBadge = UILabel()
     private let badgeRow = UIStackView()
     /// 作者标签放不下时折到下一行。
     private let overflowRows = UIStackView()
     private var badgeLabels: [AuthorBadgeLabel] = []
+    private var activeBadgeLabels: [AuthorBadgeLabel] = []
     private let hotBadge = UIImageView()
     private let riskWarning = DetailRiskWarningView()
     private var topInset: NSLayoutConstraint!
@@ -138,8 +141,12 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         metadata.accessibilityIdentifier = "comment-author-name"
         metadata.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(showAuthor)))
         metadata.addInteraction(UIContextMenuInteraction(delegate: self))
-        // 作者名、楼主、状态标签各自独立，作者名过长时先换行，标签保持完整。
+        // 作者名、等级、楼主、状态标签各自独立，作者名过长时先换行，标签保持完整。
         metadata.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        opMetaLabel.adjustsFontForContentSizeCategory = true
+        opMetaLabel.isHidden = true
+        opMetaLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        rankBadge.isHidden = true
         posterBadge.accessibilityIdentifier = "detail-poster-badge"
         posterBadge.text = DetailListStrings.text("poster")
         posterBadge.textColor = .systemOrange
@@ -157,13 +164,15 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         threadButton.isHidden = true
         threadButton.accessibilityLabel = DetailListStrings.text("thread-replies")
         threadButton.addTarget(self, action: #selector(threadButtonTapped), for: .touchUpInside)
-        for view in [posterBadge, badgeRow, hotBadge, threadButton] as [UIView] {
+        for view in [rankBadge, posterBadge, badgeRow, hotBadge, threadButton] as [UIView] {
             view.setContentHuggingPriority(.required, for: .horizontal)
             view.setContentCompressionResistancePriority(.required, for: .horizontal)
         }
         identity.spacing = 5
         identity.alignment = .center
         identity.addArrangedSubview(metadata)
+        identity.addArrangedSubview(rankBadge)
+        identity.addArrangedSubview(opMetaLabel)
         identity.addArrangedSubview(posterBadge)
         identity.addArrangedSubview(badgeRow)
         identity.addArrangedSubview(UIView())
@@ -228,7 +237,7 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         footer.isHidden = true
     }
 
-    func configureHeader(title: String?, requiredLevel: Int?, name: String, isPoster: Bool = false, badges: [String], time: String?,
+    func configureHeader(title: String?, requiredLevel: Int?, name: String, authorRank: Int? = nil, isPoster: Bool = false, badges: [String], time: String?,
                          floor: String?, isHot: Bool = false, showsRiskWarning: Bool = false) {
         let isReply = title == nil
         let hasAuthor = AuthorDisplayPolicy.isDisplayable(name)
@@ -239,14 +248,19 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         let author = NSMutableAttributedString(string: hasAuthor ? name : "", attributes: [
             .font: authorFont, .foregroundColor: isReply ? ReadingColors.text : UIColor.secondaryLabel
         ])
-        // 主楼没有状态标签时，发布信息跟在作者名后；有标签时移到第二行。
-        if !isReply, badges.isEmpty, let time, !time.isEmpty {
-            author.append(NSAttributedString(string: (author.length == 0 ? "" : "  · ") + time,
-                                             attributes: [.font: authorFont, .foregroundColor: UIColor.secondaryLabel]))
-        }
         metadata.accessibilityLabel = nil
         metadata.attributedText = author
         metadata.isHidden = author.length == 0
+        if !isReply, badges.isEmpty, let time, !time.isEmpty {
+            opMetaLabel.font = authorFont
+            opMetaLabel.textColor = .secondaryLabel
+            opMetaLabel.text = author.length == 0 ? time : "· \(time)"
+            opMetaLabel.isHidden = false
+        } else {
+            opMetaLabel.text = nil
+            opMetaLabel.isHidden = true
+        }
+        rankBadge.configure(rank: hasAuthor ? authorRank : nil, font: badgeFont)
         posterBadge.font = badgeFont
         posterBadge.isHidden = !isPoster
         while badgeLabels.count < badges.count {
@@ -267,9 +281,10 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         timestamp.isHidden = time?.isEmpty != false || (!isReply && badges.isEmpty)
         hotBadge.isHidden = !isHot || floorNumber.isHidden
         header.directionalLayoutMargins = .init(top: 0, leading: hasAuthor ? PostDetailContentLayout.avatarSize + PostDetailContentLayout.avatarSpacing : 0, bottom: 0, trailing: 0)
-        wrapBadges(Array(badgeLabels.prefix(badges.count)))
+        activeBadgeLabels = Array(badgeLabels.prefix(badges.count))
+        wrapBadges(activeBadgeLabels)
         headerHeight.constant = !isReply && hasAuthor ? PostDetailContentLayout.avatarSize : 0
-        header.isHidden = !isReply && !hasAuthor && badges.isEmpty && metadata.isHidden
+        header.isHidden = !isReply && !hasAuthor && badges.isEmpty && metadata.isHidden && opMetaLabel.isHidden
         separator.isHidden = !isReply
         heading.isHidden = isReply
         let titleFont = UIFontMetrics(forTextStyle: .headline).scaledFont(for: AppTypography.detailTitleFont(), compatibleWith: traitCollection)
@@ -328,15 +343,24 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         openThread?()
     }
 
-    /// 作者标签按作者栏实际宽度折行：第一行跟在作者名、楼主之后，右侧留出热评和楼层号。
+    func applyAuthorRank(_ rank: Int?) {
+        let badgeFont = UIFontMetrics(forTextStyle: .subheadline)
+            .scaledFont(for: AppTypography.commentBadgeFont(), compatibleWith: traitCollection)
+        rankBadge.configure(rank: metadata.isHidden ? nil : rank, font: badgeFont)
+        if !activeBadgeLabels.isEmpty {
+            wrapBadges(activeBadgeLabels)
+        }
+    }
+
+    /// 作者标签按作者栏实际宽度折行：第一行跟在作者名、等级、楼主之后，右侧留出热评和楼层号。
     private func wrapBadges(_ labels: [AuthorBadgeLabel]) {
         // 作者栏与正文同在楼层内容区，左侧再让出头像；主楼正文不缩进，不能直接用正文宽度。
         let contentWidth = request.map { $0.appearance.width + textIndent } ?? stack.bounds.width
         let width = contentWidth - header.directionalLayoutMargins.leading
         let spacing = identity.spacing
         func size(_ view: UIView) -> CGFloat { view.isHidden ? 0 : ceil(view.intrinsicContentSize.width) + spacing }
-        var used = size(metadata) + size(posterBadge) + size(hotBadge) + size(threadButton) + size(floorNumber)
-        var lineHasContent = !metadata.isHidden || !posterBadge.isHidden
+        var used = size(metadata) + size(rankBadge) + size(opMetaLabel) + size(posterBadge) + size(hotBadge) + size(threadButton) + size(floorNumber)
+        var lineHasContent = !metadata.isHidden || !rankBadge.isHidden || !opMetaLabel.isHidden || !posterBadge.isHidden
         var lines: [[AuthorBadgeLabel]] = [[]]
         for label in labels {
             let w = ceil(label.intrinsicContentSize.width)
@@ -721,6 +745,45 @@ final class AuthorBadgeLabel: UILabel {
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
         applyColors()
+    }
+
+    override func drawText(in rect: CGRect) { super.drawText(in: rect.inset(by: insets)) }
+
+    override var intrinsicContentSize: CGSize {
+        let size = super.intrinsicContentSize
+        return CGSize(width: size.width + insets.left + insets.right, height: size.height + insets.top + insets.bottom)
+    }
+}
+
+/// 账号等级胶囊标签：以柔和中性背景与小号数字显示 `Lv.X`，紧跟作者名后且不抢正文注意力。
+final class AuthorRankBadgeLabel: UILabel {
+    private let insets = UIEdgeInsets(top: 1.5, left: 5, bottom: 1.5, right: 5)
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        accessibilityIdentifier = "detail-author-rank-badge"
+        adjustsFontForContentSizeCategory = true
+        textColor = .secondaryLabel
+        backgroundColor = .secondarySystemFill
+        layer.cornerRadius = 4
+        layer.cornerCurve = .continuous
+        clipsToBounds = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func configure(rank: Int?, font: UIFont) {
+        guard let rank else {
+            text = nil
+            isHidden = true
+            accessibilityLabel = nil
+            return
+        }
+        let levelText = "Lv.\(rank)"
+        self.font = UIFont.monospacedDigitSystemFont(ofSize: max(10, font.pointSize - 0.5), weight: .medium)
+        self.text = levelText
+        self.accessibilityLabel = "等级 \(rank)"
+        self.isHidden = false
     }
 
     override func drawText(in rect: CGRect) { super.drawText(in: rect.inset(by: insets)) }

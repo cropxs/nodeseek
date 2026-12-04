@@ -42,14 +42,27 @@ struct NodeSeekService: Sendable {
         let response = try await htmlClient.get(targetURL)
         AppLog.info(.service, "抓取返回 category=\(category.rawValue), sort=\(sortMode.rawValue), page=\(page), status=\(response.statusCode), htmlLength=\(response.html.utf8.count), finalURL=\(response.finalURL.absoluteString)")
 
-        switch try await parseInBackground(response: response, parse: { [parser] in try parser.parsePostList(html: $0.html) }) {
-        case .challenge(let challenge):
-            AppLog.warning(.service, "检测到 challenge: \(challenge.logDescription)")
-            return .challenge(challenge)
-        case .parsed(let posts, let account):
-            await saveOpportunisticAccount(account, for: sessionID)
-            AppLog.info(.service, "列表解析完成，帖子数量: \(posts.count)")
-            return .value(posts)
+        do {
+            switch try await parseInBackground(response: response, parse: { [parser] in try parser.parsePostList(html: $0.html) }) {
+            case .challenge(let challenge):
+                AppLog.warning(.service, "检测到 challenge: \(challenge.logDescription)")
+                NetworkDiagnosticRecorder.shared.appendStep(
+                    url: targetURL,
+                    detail: "列表检测 challenge=\(challenge.logDescription), \(NetworkDiagnosticRecorder.htmlDiagnosticSummary(response.html))"
+                )
+                return .challenge(challenge)
+            case .parsed(let posts, let account):
+                await saveOpportunisticAccount(account, for: sessionID)
+                AppLog.info(.service, "列表解析完成，帖子数量: \(posts.count)")
+                return .value(posts)
+            }
+        } catch {
+            NetworkDiagnosticRecorder.shared.finishFailure(
+                url: targetURL,
+                module: "帖子列表",
+                summary: "HTML解析失败(\(NetworkDiagnosticRecorder.htmlDiagnosticSummary(response.html))): \(error.localizedDescription)"
+            )
+            throw error
         }
     }
 
@@ -178,23 +191,13 @@ struct NodeSeekService: Sendable {
                 return .value(detail)
             }
         } catch {
-            let previewTitle = Self.extractHTMLTitle(in: response.html) ?? "无title"
             NetworkDiagnosticRecorder.shared.finishFailure(
                 url: targetURL,
                 module: "帖子详情",
-                summary: "HTML解析失败(status=\(response.statusCode), len=\(response.html.utf8.count), title=\(previewTitle)): \(error.localizedDescription)"
+                summary: "HTML解析失败(\(NetworkDiagnosticRecorder.htmlDiagnosticSummary(response.html))): \(error.localizedDescription)"
             )
             throw error
         }
-    }
-
-    private static func extractHTMLTitle(in html: String) -> String? {
-        guard let startRange = html.range(of: "<title>", options: .caseInsensitive),
-              let endRange = html.range(of: "</title>", options: .caseInsensitive, range: startRange.upperBound..<html.endIndex) else {
-            return nil
-        }
-        return String(html[startRange.upperBound..<endRange.lowerBound])
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func postListURL(page: Int, category: PostListCategoryItem, sortMode: PostListSortMode) -> URL {

@@ -51,6 +51,27 @@ struct NodeSeekAuthorRankClientTests {
         } catch {}
     }
 
+    @Test func loadsAndCachesUniqueFloorRanks() async {
+        let cache = AuthorRankMemoryCache()
+        AuthorRankURLProtocol.body = Data(#"{"success":true,"detail":{"rank":4}}"#.utf8)
+        AuthorRankURLProtocol.status = 200
+        AuthorRankURLProtocol.request = nil
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AuthorRankURLProtocol.self]
+        let client = NodeSeekAuthorRankClient(
+            session: URLSession(configuration: configuration),
+            cookieSession: nil,
+            rankCache: cache
+        )
+
+        let loaded = await client.loadRanks(
+            authorIDs: [1001, 1001],
+            referer: NodeSeekSite.postURL(id: "975028", page: 1)
+        )
+        #expect(loaded == [1001: 4])
+        #expect(client.cachedRanks(for: [1001]) == [1001: 4])
+    }
+
     private func makeClient(body: String, status: Int = 200) -> NodeSeekAuthorRankClient {
         AuthorRankURLProtocol.body = Data(body.utf8)
         AuthorRankURLProtocol.status = status

@@ -72,6 +72,10 @@ enum AppLog {
         try fileWriter.deleteLogFile()
     }
 
+    nonisolated static func recentEntriesText(limit: Int = 150) -> String {
+        fileWriter.recentEntriesText(limit: limit)
+    }
+
     nonisolated static func elapsedMilliseconds(since startDate: Date) -> Int {
         max(0, Int(Date().timeIntervalSince(startDate) * 1_000))
     }
@@ -115,15 +119,25 @@ enum AppLog {
 
 private final class AppLogFileWriter: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.nodeseek.app.log.file")
+    private let recentLock = NSLock()
+    private let maxRecentLines = 250
+    nonisolated(unsafe) private var recentLines: [String] = []
     nonisolated(unsafe) private var directoryOverride: URL?
 
     nonisolated func write(level: AppLogLevel, type: AppLogType, message: String) {
+        let formattedLine = "\(Self.timestamp()) [\(level.rawValue)] [\(type.rawValue)] \(message)"
+        recentLock.withLock {
+            recentLines.append(formattedLine)
+            if recentLines.count > maxRecentLines {
+                recentLines.removeFirst(recentLines.count - maxRecentLines)
+            }
+        }
         guard NodeSeekDebugConfig.enableFileLogging else { return }
         queue.async {
             let directory = self.directoryOverride ?? Self.defaultDirectory()
             do {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-                let line = "\(Self.timestamp()) [\(level.rawValue)] [\(type.rawValue)] \(message)\n"
+                let line = "\(formattedLine)\n"
                 let logURL = directory.appendingPathComponent("nodeseek.log")
                 let data = Data(line.utf8)
                 if FileManager.default.fileExists(atPath: logURL.path) {
@@ -162,6 +176,13 @@ private final class AppLogFileWriter: @unchecked Sendable {
             let logURL = Self.logURL(in: directoryOverride ?? Self.defaultDirectory())
             guard FileManager.default.fileExists(atPath: logURL.path) else { return }
             try FileManager.default.removeItem(at: logURL)
+        }
+    }
+
+    nonisolated func recentEntriesText(limit: Int) -> String {
+        recentLock.withLock {
+            guard limit > 0, recentLines.isEmpty == false else { return "" }
+            return recentLines.suffix(limit).joined(separator: "\n")
         }
     }
 

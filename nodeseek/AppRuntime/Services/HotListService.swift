@@ -21,12 +21,31 @@ enum HotListService {
 
     @Sendable
     private static func load(_ url: URL) async throws -> Data {
+        let startedAt = Date()
+        let diagnostics = NetworkDiagnosticRecorder.shared
+        diagnostics.beginTrace(url: url, module: "热榜API", method: "GET")
         var request = URLRequest(url: url)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            if UserFacingError.isCancellation(error) == false {
+                diagnostics.finishFailure(url: url, module: "热榜API", summary: NetworkDiagnosticRecorder.errorDescription(error))
+            }
+            throw error
+        }
+        guard let http = response as? HTTPURLResponse else {
+            diagnostics.finishFailure(url: url, module: "热榜API", summary: "非 HTTP 响应")
             throw URLError(.badServerResponse)
         }
+        let elapsedMs = AppLog.elapsedMilliseconds(since: startedAt)
+        if (200..<300).contains(http.statusCode) == false {
+            let summary = NetworkDiagnosticRecorder.httpResponseSummary(http, bodyData: data, elapsedMs: elapsedMs)
+            diagnostics.finishFailure(url: url, module: "热榜API", summary: summary)
+            throw URLError(.badServerResponse)
+        }
+        diagnostics.finishSuccess(url: url, module: "热榜API", summary: "status=\(http.statusCode), bytes=\(data.count), \(elapsedMs)ms")
         return data
     }
 }

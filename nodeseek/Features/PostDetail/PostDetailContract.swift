@@ -28,6 +28,7 @@ protocol PostDetailViewProtocol: AnyObject {
     func appendCommentPage(detail: PostDetail)
     func updatePostReactions(detail: PostDetail)
     func updateAuthorRiskWarning(postID: String, isVisible: Bool)
+    func updateAuthorRanks(_ ranks: [Int: Int])
     func updateCommentLike(commentID: String, count: Int?, isClicked: Bool)
     func updateCommentChickenLeg(commentID: String, count: Int?, isClicked: Bool)
     func updateCommentOppose(commentID: String, count: Int?, isClicked: Bool)
@@ -38,6 +39,8 @@ extension PostDetailViewProtocol {
     func showProgressToast(message: String) {
         showToast(message: message)
     }
+
+    func updateAuthorRanks(_ ranks: [Int: Int]) {}
 }
 
 // MARK: - Presenter Protocol (View -> Presenter)
@@ -95,6 +98,7 @@ extension PostDetailInteractorInput {
 protocol PostDetailInteractorOutput: AnyObject {
     func didLoadPostDetail(_ response: PostDetailResponse)
     func didLoadAuthorRiskWarning(postID: String, isVisible: Bool)
+    func didLoadAuthorRanks(_ ranks: [Int: Int])
     func didRequireLogin(message: String)
     func didFailLoadPostDetail(error: String)
     func didCancelLoadPostDetail()
@@ -116,6 +120,10 @@ protocol PostDetailInteractorOutput: AnyObject {
     func didFailAddPostOppose(error: String)
     func didAddCommentOppose(commentID: String, response: CommentDislikeResponse)
     func didFailAddCommentOppose(commentID: String, error: String)
+}
+
+extension PostDetailInteractorOutput {
+    func didLoadAuthorRanks(_ ranks: [Int: Int]) {}
 }
 
 // MARK: - Router Protocol (Presenter -> Router)

@@ -289,7 +289,11 @@ final class NodeSeekUserContentClient {
         components?.path = path
         components?.queryItems = queryItems
         let url = components?.url ?? baseURL.appendingPathComponent(path)
-        var request = URLRequest(url: url)
+        var request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 12
+        )
         let referer = baseURL
             .appendingPathComponent("space")
             .appendingPathComponent("\(refererUID)")
@@ -298,21 +302,81 @@ final class NodeSeekUserContentClient {
     }
 
     private func decode<Response: Decodable>(_ type: Response.Type, from request: URLRequest) async throws -> Response {
+        let startedAt = Date()
+        let traceURL = request.url ?? baseURL
+        let method = request.httpMethod ?? "GET"
+        let diagnostics = NetworkDiagnosticRecorder.shared
+        diagnostics.beginTrace(url: traceURL, module: "用户内容API", method: method)
+
         await cookiePreparer()
-        var (data, urlResponse) = try await session.data(for: request)
-        var statusCode = (urlResponse as? HTTPURLResponse)?.statusCode ?? 0
-        if let httpResponse = urlResponse as? HTTPURLResponse,
-           let webFallback,
-           WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse) {
-            if let fallbackResult = try? await webFallback(request) {
+        diagnostics.appendStep(
+            url: traceURL,
+            method: method,
+            detail: "HTTP 开始 \(NetworkDiagnosticRecorder.cookieDetailedSummary(for: traceURL))"
+        )
+
+        var data = Data()
+        var statusCode = 0
+        var shouldFallback = false
+
+        do {
+            let (httpData, urlResponse) = try await session.data(for: request)
+            data = httpData
+            if let httpResponse = urlResponse as? HTTPURLResponse {
+                statusCode = httpResponse.statusCode
+                shouldFallback = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
+                let summary = NetworkDiagnosticRecorder.httpResponseSummary(
+                    httpResponse,
+                    bodyData: shouldFallback || !(200..<300).contains(statusCode) ? data : nil,
+                    elapsedMs: AppLog.elapsedMilliseconds(since: startedAt)
+                )
+                diagnostics.appendStep(url: traceURL, method: method, detail: "HTTP \(summary), needFallback=\(shouldFallback)")
+            }
+        } catch {
+            if UserFacingError.isCancellation(error) { throw error }
+            let errorDetail = NetworkDiagnosticRecorder.errorDescription(error)
+            diagnostics.appendStep(url: traceURL, method: method, detail: "HTTP 异常(\(AppLog.elapsedMilliseconds(since: startedAt))ms): \(errorDetail)")
+            guard webFallback != nil else {
+                diagnostics.finishFailure(url: traceURL, module: "用户内容API", method: method, summary: errorDetail)
+                throw error
+            }
+            shouldFallback = true
+        }
+
+        if shouldFallback, let webFallback {
+            diagnostics.appendStep(url: traceURL, method: method, detail: "触发 WebView fetch 回退 (httpStatus=\(statusCode))")
+            do {
+                let fallbackResult = try await webFallback(request)
                 statusCode = fallbackResult.0
                 data = fallbackResult.1
+                diagnostics.appendStep(
+                    url: traceURL,
+                    method: method,
+                    detail: "WebView fetch 返回 status=\(statusCode), bytes=\(data.count), body=[\(NetworkDiagnosticRecorder.bodyPreview(from: data, maxLength: 160))]"
+                )
+            } catch {
+                if UserFacingError.isCancellation(error) { throw error }
+                let fallbackDetail = NetworkDiagnosticRecorder.errorDescription(error)
+                diagnostics.finishFailure(url: traceURL, module: "用户内容API", method: method, summary: "WebView回退失败: \(fallbackDetail)")
+                throw error
             }
         }
+
         if statusCode > 0, (200..<300).contains(statusCode) == false {
+            let preview = NetworkDiagnosticRecorder.bodyPreview(from: data, maxLength: 180)
+            diagnostics.finishFailure(url: traceURL, module: "用户内容API", method: method, summary: "HTTP status=\(statusCode), body=[\(preview)]")
             throw UserContentClientError.httpStatus(statusCode)
         }
-        return try decoder.decode(Response.self, from: data)
+
+        do {
+            let decoded = try decoder.decode(Response.self, from: data)
+            diagnostics.finishSuccess(url: traceURL, module: "用户内容API", method: method, summary: "status=\(statusCode), bytes=\(data.count)")
+            return decoded
+        } catch {
+            let preview = NetworkDiagnosticRecorder.bodyPreview(from: data, maxLength: 180)
+            diagnostics.finishFailure(url: traceURL, module: "用户内容API", method: method, summary: "JSON解析失败(status=\(statusCode), body=[\(preview)]): \(error.localizedDescription)")
+            throw error
+        }
     }
 }
 

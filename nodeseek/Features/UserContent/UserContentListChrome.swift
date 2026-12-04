@@ -69,6 +69,8 @@ final class UserContentErrorView: UIStackView {
     let messageLabel = UILabel()
     private let retryButton = UIButton(type: .system)
     private let copyDiagnosticButton = UIButton(type: .system)
+    private let exportDiagnosticButton = UIButton(type: .system)
+    private let diagnosticButtonRow = UIStackView()
     private var diagnosticText: String?
     var onRetry: (() -> Void)?
 
@@ -105,13 +107,26 @@ final class UserContentErrorView: UIStackView {
         copyConfiguration.cornerStyle = .capsule
         copyConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
         copyDiagnosticButton.configuration = copyConfiguration
-        copyDiagnosticButton.isHidden = true
         copyDiagnosticButton.addTarget(self, action: #selector(copyDiagnosticTapped), for: .touchUpInside)
+
+        var exportConfiguration = UIButton.Configuration.tinted()
+        exportConfiguration.title = "导出诊断报告"
+        exportConfiguration.cornerStyle = .capsule
+        exportConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
+        exportDiagnosticButton.configuration = exportConfiguration
+        exportDiagnosticButton.addTarget(self, action: #selector(exportDiagnosticTapped), for: .touchUpInside)
+
+        diagnosticButtonRow.axis = .horizontal
+        diagnosticButtonRow.spacing = 8
+        diagnosticButtonRow.alignment = .center
+        diagnosticButtonRow.isHidden = true
+        diagnosticButtonRow.addArrangedSubview(copyDiagnosticButton)
+        diagnosticButtonRow.addArrangedSubview(exportDiagnosticButton)
 
         addArrangedSubview(titleLabel)
         addArrangedSubview(messageLabel)
         addArrangedSubview(retryButton)
-        addArrangedSubview(copyDiagnosticButton)
+        addArrangedSubview(diagnosticButtonRow)
     }
 
     required init(coder: NSCoder) {
@@ -120,7 +135,10 @@ final class UserContentErrorView: UIStackView {
 
     func setCopyDiagnosticText(_ text: String?) {
         diagnosticText = text
-        copyDiagnosticButton.isHidden = (text?.isEmpty ?? true)
+        let hidden = (text?.isEmpty ?? true)
+        copyDiagnosticButton.isHidden = hidden
+        exportDiagnosticButton.isHidden = hidden
+        diagnosticButtonRow.isHidden = hidden
     }
 
     @objc private func retryTapped() {
@@ -130,6 +148,21 @@ final class UserContentErrorView: UIStackView {
     @objc private func copyDiagnosticTapped() {
         guard let diagnosticText else { return }
         UIPasteboard.general.string = diagnosticText
+    }
+
+    @objc private func exportDiagnosticTapped() {
+        hostViewController()?.presentNetworkDiagnosticExport(sourceView: exportDiagnosticButton)
+    }
+
+    private func hostViewController() -> UIViewController? {
+        var responder: UIResponder? = next
+        while let current = responder {
+            if let viewController = current as? UIViewController {
+                return viewController
+            }
+            responder = current.next
+        }
+        return nil
     }
 }
 

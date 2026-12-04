@@ -212,6 +212,7 @@ class PostDetailViewController: UIViewController {
     let wasOpenedFromInitialAnchor: Bool
     var currentHeaderContent: PostDetailHeaderContent?
     var authorRiskWarningPostID: String?
+    var authorRanksByUID: [Int: Int] = [:]
     var pagination: PostDetailPagination?
     var comments: [Comment] = []
     var loadedCommentPageRanges: [Int: Range<Int>] = [:]
@@ -363,20 +364,42 @@ class PostDetailViewController: UIViewController {
         return button
     }()
 
+    let loadMoreCommentsHintLabel: UILabel = {
+        let label = UILabel()
+        label.text = "上拉检查新评论"
+        label.font = .preferredFont(forTextStyle: .footnote)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .tertiaryLabel
+        label.textAlignment = .center
+        label.isHidden = true
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.accessibilityIdentifier = "post-detail-pull-up-refresh-hint"
+        return label
+    }()
+
     lazy var loadMoreCommentsContainer: UIView = {
         let container = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 56))
         container.addSubview(loadMoreCommentsIndicator)
+        container.addSubview(loadMoreCommentsHintLabel)
         container.addSubview(loadMoreCommentsRefreshButton)
         let button = loadMoreCommentsRefreshButton
         NSLayoutConstraint.activate([
             loadMoreCommentsIndicator.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             loadMoreCommentsIndicator.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            loadMoreCommentsHintLabel.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            loadMoreCommentsHintLabel.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            loadMoreCommentsHintLabel.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 16),
             button.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             button.centerYAnchor.constraint(equalTo: container.centerYAnchor),
             button.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 16)
         ])
         return container
     }()
+
+    func authorRank(forProfileURL profileURL: URL?) -> Int? {
+        guard let uid = NodeSeekAuthorRankClient.extractAuthorID(from: profileURL) else { return nil }
+        return authorRanksByUID[uid]
+    }
 
     let loginButton: UIButton = {
         let button = UIButton(type: .system)

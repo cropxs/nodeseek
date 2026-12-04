@@ -148,12 +148,8 @@ final class DetailPagingGestureTests: XCTestCase {
         XCTAssertEqual(list.numberOfItems(inSection: 0), oldCount + 3)
         let requests = await transport.pages
         XCTAssertEqual(requests, [1, 2, 2])
-        let button = page.loadMoreCommentsRefreshButton
-        let target = button.convert(button.bounds, to: window)
-        XCTAssertFalse(button.isHidden)
-        let tap: [String: Any] = ["phase": "refresh", "x": Int(target.midX), "y": Int(target.midY)]
-        try JSONSerialization.data(withJSONObject: tap).write(to: dir.appendingPathComponent("drag.json"), options: .atomic)
-        try await until("手动刷新没有返回原页无新评论") { page.toastLabel.text == "暂无新评论" }
+        XCTAssertTrue(page.loadMoreCommentsRefreshButton.isHidden)
+        try await until("末页上拉自动刷新没有返回原页无新评论") { page.toastLabel.text == "暂无新评论" }
         window.layoutIfNeeded()
         let refreshedRequests = await transport.pages
         XCTAssertEqual(refreshedRequests, [1, 2, 2, 2])

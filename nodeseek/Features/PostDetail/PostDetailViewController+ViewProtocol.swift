@@ -10,21 +10,21 @@ import UIKit
 extension PostDetailViewController: PostDetailViewProtocol {
     func updateLoadMoreCommentsFooter() {
         // footer 固定高度 56pt：
-        // - 有下一页：保持空白（按钮和 spinner 都隐藏）
-        // - 无下一页：显示“加载新评论”
+        // - 有下一页：保持空白
+        // - 无下一页：显示「上拉检查新评论」轻提示（移除旧点击按钮，改为底部上拉自动刷新）
         // - 加载中：spinner 显示（showLoadingMoreComments 已处理）
+        loadMoreCommentsRefreshButton.isHidden = true
         guard isViewLoaded else { return }
         guard displayMode == .content else {
-            loadMoreCommentsRefreshButton.isHidden = true
+            loadMoreCommentsHintLabel.isHidden = true
             return
         }
-        guard loadMoreCommentsIndicator.isAnimating == false else { return }
-
-        if pagination?.nextPage == nil, comments.isEmpty == false {
-            loadMoreCommentsRefreshButton.isHidden = false
-        } else {
-            loadMoreCommentsRefreshButton.isHidden = true
+        guard loadMoreCommentsIndicator.isAnimating == false else {
+            loadMoreCommentsHintLabel.isHidden = true
+            return
         }
+
+        loadMoreCommentsHintLabel.isHidden = !(pagination?.nextPage == nil && comments.isEmpty == false)
     }
 
     func showLoading() {
@@ -44,6 +44,7 @@ extension PostDetailViewController: PostDetailViewProtocol {
 
     func showLoadingMoreComments() {
         loadMoreCommentsRefreshButton.isHidden = true
+        loadMoreCommentsHintLabel.isHidden = true
         loadMoreCommentsIndicator.startAnimating()
     }
 
@@ -69,6 +70,9 @@ extension PostDetailViewController: PostDetailViewProtocol {
         if NodeSeekDebugConfig.enableNetworkDiagnostics {
             alert.addAction(UIAlertAction(title: "复制诊断", style: .default) { _ in
                 UIPasteboard.general.string = message
+            })
+            alert.addAction(UIAlertAction(title: "导出诊断", style: .default) { [weak self] _ in
+                self?.presentNetworkDiagnosticExport()
             })
         }
         alert.addAction(UIAlertAction(title: "确定", style: .default))
@@ -237,6 +241,13 @@ extension PostDetailViewController: PostDetailViewProtocol {
         authorRiskWarningPostID = isVisible ? postID : nil
         guard wasVisible != isVisible, isViewLoaded, displayMode == .content else { return }
         collectionList.refreshHeader()
+    }
+
+    func updateAuthorRanks(_ ranks: [Int: Int]) {
+        guard ranks.isEmpty == false else { return }
+        authorRanksByUID.merge(ranks) { _, new in new }
+        guard isViewLoaded, displayMode == .content else { return }
+        collectionList.updateAuthorRanks(authorRanksByUID)
     }
 
     func updatePostReactions(detail: PostDetail) {

@@ -200,7 +200,7 @@ struct WebViewFallbackHTMLClient: HTMLClient {
         log(response: fallbackResponse, phase: "webview-fallback", challenge: fallbackChallenge)
         diagnostics.appendStep(
             url: url,
-            detail: "WebView 返回 status=\(fallbackResponse.statusCode), len=\(fallbackResponse.html.utf8.count), challenge=\(fallbackChallenge?.logDescription ?? "none"), \(AppLog.elapsedMilliseconds(since: webStartedAt))ms"
+            detail: "WebView 返回 status=\(fallbackResponse.statusCode), challenge=\(fallbackChallenge?.logDescription ?? "none"), \(NetworkDiagnosticRecorder.htmlDiagnosticSummary(fallbackResponse.html)), \(AppLog.elapsedMilliseconds(since: webStartedAt))ms"
         )
         await prepareCookiesForHTTPLoad(reason: "after-webview-fallback", url: url)
 
@@ -244,8 +244,23 @@ struct WebViewFallbackHTMLClient: HTMLClient {
 
     private static func httpStepSummary(response: HTMLResponse, challenge: ChallengeKind?, elapsedMs: Int) -> String {
         let cfRay = response.headers.first { $0.key.caseInsensitiveCompare("cf-ray") == .orderedSame }?.value
-        let cfPart = cfRay.map { ", cf-ray=\($0)" } ?? ""
-        return "HTTP status=\(response.statusCode), len=\(response.html.utf8.count), challenge=\(challenge?.logDescription ?? "none")\(cfPart), \(elapsedMs)ms"
+        let cfMitigated = response.headers.first { $0.key.caseInsensitiveCompare("cf-mitigated") == .orderedSame }?.value
+        let server = response.headers.first { $0.key.caseInsensitiveCompare("server") == .orderedSame }?.value
+        var parts = [
+            "HTTP status=\(response.statusCode)",
+            "final=\(response.finalURL.absoluteString)",
+            "challenge=\(challenge?.logDescription ?? "none")",
+            "\(elapsedMs)ms"
+        ]
+        if let cfRay { parts.append("cf-ray=\(cfRay)") }
+        if let cfMitigated { parts.append("cf-mitigated=\(cfMitigated)") }
+        if let server { parts.append("server=\(server)") }
+        if challenge != nil || (200..<300).contains(response.statusCode) == false {
+            parts.append(NetworkDiagnosticRecorder.htmlDiagnosticSummary(response.html))
+        } else {
+            parts.append("len=\(response.html.utf8.count)")
+        }
+        return parts.joined(separator: ", ")
     }
 
     private func shouldFallback(challenge: ChallengeKind?) -> Bool {
