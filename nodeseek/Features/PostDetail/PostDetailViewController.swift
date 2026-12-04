@@ -511,7 +511,7 @@ class PostDetailViewController: UIViewController {
         let button = UIButton(type: .system)
         var configuration = UIButton.Configuration.plain()
         configuration.image = UIImage(systemName: "photo")
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.background.backgroundColor = .clear
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
@@ -548,7 +548,7 @@ class PostDetailViewController: UIViewController {
         let button = UIButton(type: .system)
         var configuration = UIButton.Configuration.plain()
         configuration.image = UIImage(systemName: "face.smiling")
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.background.backgroundColor = .clear
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
@@ -566,7 +566,7 @@ class PostDetailViewController: UIViewController {
         let button = UIButton(type: .system)
         // 与评论栏同款玻璃胶囊，避免实心黑块压在评论栏和楼层操作上显得突兀。
         var configuration = PostDetailReplyBarStyle.glassConfiguration()
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.image = UIImage(
             systemName: "chevron.up.chevron.down",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 9, weight: .semibold)

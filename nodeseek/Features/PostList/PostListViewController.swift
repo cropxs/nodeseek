@@ -95,7 +95,7 @@ class PostListViewController: UIViewController {
         let image = UIImage(systemName: "list.bullet", withConfiguration: symbolConfig)
             ?? UIImage(systemName: "line.3.horizontal", withConfiguration: symbolConfig)
         var configuration = UIButton.Configuration.plain()
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.image = image?.withRenderingMode(.alwaysTemplate)
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
         configuration.background.backgroundColor = .clear
@@ -133,7 +133,7 @@ class PostListViewController: UIViewController {
         let image = UIImage(systemName: "gearshape", withConfiguration: symbolConfig)
             ?? UIImage(systemName: "square.and.pencil", withConfiguration: symbolConfig)
         var configuration = UIButton.Configuration.plain()
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.image = image?.withRenderingMode(.alwaysTemplate)
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
         configuration.background.backgroundColor = .clear
@@ -168,7 +168,7 @@ class PostListViewController: UIViewController {
             weight: PostListTopBarStyle.Menu.symbolWeight
         )
         var configuration = UIButton.Configuration.plain()
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.image = UIImage(systemName: "magnifyingglass", withConfiguration: symbolConfig)?
             .withRenderingMode(.alwaysTemplate)
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)

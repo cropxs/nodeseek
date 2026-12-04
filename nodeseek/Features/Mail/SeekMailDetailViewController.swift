@@ -206,7 +206,7 @@ final class SeekMailDetailViewController: UIViewController {
         let name = mail.fromName ?? mail.fromAddress
         var senderText = AttributedString(name)
         senderText.font = SeekMailFont.of(.subheadline).withSymbolicTraits(.traitBold)
-        senderText.foregroundColor = .label
+        senderText.foregroundColor = ReadingColors.text
         if mail.fromName != nil {
             var address = AttributedString("  \(mail.fromAddress)")
             address.font = SeekMailFont.of(.subheadline)
@@ -278,7 +278,7 @@ final class SeekMailDetailViewController: UIViewController {
         codeLabel.accessibilityIdentifier = "seek-mail-detail-code"
         var configuration = UIButton.Configuration.filled()
         configuration.baseBackgroundColor = ReadingColors.background
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.cornerStyle = .capsule
         configuration.title = SeekMailL10n.text("复制")
         let copy = UIButton(configuration: configuration)
@@ -311,7 +311,7 @@ final class SeekMailDetailViewController: UIViewController {
         let textView = UITextView()
         textView.text = text
         textView.font = SeekMailFont.of(.body)
-        textView.textColor = .label
+        textView.textColor = ReadingColors.text
         textView.backgroundColor = .clear
         textView.isEditable = false
         textView.isScrollEnabled = false
@@ -329,7 +329,7 @@ final class SeekMailDetailViewController: UIViewController {
         let remoteImages = SeekMailDetailContent.remoteImageCount(in: html)
         if remoteImages > 0, allowsRemoteImages == false {
             var configuration = UIButton.Configuration.gray()
-            configuration.baseForegroundColor = .label
+            configuration.baseForegroundColor = ReadingColors.text
             configuration.cornerStyle = .medium
             configuration.image = UIImage(systemName: "photo")
             configuration.imagePadding = 6
@@ -423,7 +423,7 @@ final class SeekMailDetailViewController: UIViewController {
         stack.setCustomSpacing(6, after: header)
         for attachment in attachments {
             var configuration = UIButton.Configuration.gray()
-            configuration.baseForegroundColor = .label
+            configuration.baseForegroundColor = ReadingColors.text
             configuration.cornerStyle = .medium
             configuration.image = UIImage(systemName: Self.symbol(for: attachment))
             configuration.imagePadding = 10

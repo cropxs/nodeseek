@@ -511,7 +511,7 @@ final class ProfileEditAvatarHeaderView: UIView {
         super.init(frame: frame)
         setupAvatar()
 
-        nameLabel.textColor = .label
+        nameLabel.textColor = ReadingColors.text
         nameLabel.textAlignment = .center
         nameLabel.numberOfLines = 0
 

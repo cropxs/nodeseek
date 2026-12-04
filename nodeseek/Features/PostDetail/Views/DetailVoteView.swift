@@ -97,7 +97,7 @@ final class DetailVoteView: UIView {
                 let symbol = vote.multiple ? (selected ? "checkmark.square.fill" : "square") : (selected ? "largecircle.fill.circle" : "circle")
                 option.configuration?.image = UIImage(systemName: symbol)
                 option.configuration?.imagePadding = 10
-                option.configuration?.baseForegroundColor = .label
+                option.configuration?.baseForegroundColor = ReadingColors.text
                 // 已投票的选项仍保持可读，不采用禁用按钮的浅色文字。
                 option.isUserInteractionEnabled = !model.viewerIsGuest && !model.busy && !model.requiresRefresh && vote.canSubmit
                 option.accessibilityTraits = selected ? [.button, .selected] : [.button]

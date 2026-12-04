@@ -68,14 +68,14 @@ final class CommentCopySheetViewController: UIViewController {
     private func configureTitleLabel() {
         titleLabel.text = "复制内容"
         titleLabel.font = .preferredFont(forTextStyle: .headline)
-        titleLabel.textColor = .label
+        titleLabel.textColor = ReadingColors.text
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
     }
 
     private func configureTextView() {
         textView.text = text
         textView.font = .preferredFont(forTextStyle: .body)
-        textView.textColor = .label
+        textView.textColor = ReadingColors.text
         textView.backgroundColor = .secondarySystemBackground
         textView.layer.cornerRadius = 12
         textView.textContainerInset = UIEdgeInsets(top: 12, left: 10, bottom: 12, right: 10)
@@ -116,7 +116,7 @@ final class CommentCopySheetViewController: UIViewController {
     private func configurePlainButton(_ button: UIButton, title: String) {
         var configuration = UIButton.Configuration.plain()
         configuration.title = title
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         button.configuration = configuration
         button.translatesAutoresizingMaskIntoConstraints = false
     }

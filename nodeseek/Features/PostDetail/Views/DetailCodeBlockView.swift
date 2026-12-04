@@ -111,7 +111,7 @@ final class DetailCodeBlockView: UIView {
         codeLabel.numberOfLines = 0
         codeLabel.lineBreakMode = .byClipping
         codeLabel.font = DetailCodeBlockLayout.codeFont
-        codeLabel.textColor = .label
+        codeLabel.textColor = ReadingColors.text
         codeLabel.text = codeBlock.text
         codeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         codeLabel.translatesAutoresizingMaskIntoConstraints = false

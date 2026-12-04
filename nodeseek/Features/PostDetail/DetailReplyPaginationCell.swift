@@ -156,7 +156,7 @@ final class DetailReplyPaginationCell: UICollectionViewCell {
         if range.location != NSNotFound {
             let bold = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: .systemFont(ofSize: 13, weight: .semibold), compatibleWith: traitCollection)
             text.replaceCharacters(in: range, with: NSAttributedString(string: startPage.formatted(),
-                                                                       attributes: [.font: bold, .foregroundColor: UIColor.label]))
+                                                                       attributes: [.font: bold, .foregroundColor: ReadingColors.text]))
         }
         return text
     }
@@ -170,7 +170,7 @@ final class DetailReplyPaginationCell: UICollectionViewCell {
         let height = Self.height(for: traitCollection) - 2 * Self.verticalPadding
         let inset = max(0, (height - chipHeight) / 2)
         config.background.backgroundInsets = NSDirectionalEdgeInsets(top: inset, leading: 2, bottom: inset, trailing: 2)
-        config.baseForegroundColor = item == .picker ? .secondaryLabel : .label
+        config.baseForegroundColor = item == .picker ? .secondaryLabel : ReadingColors.text
         if selected {
             config.background.backgroundColor = .label
             config.baseForegroundColor = .systemBackground

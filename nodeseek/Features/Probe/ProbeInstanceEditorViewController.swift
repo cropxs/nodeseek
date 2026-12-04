@@ -327,7 +327,7 @@ final class ProbeInstanceEditorViewController: UITableViewController {
         switch connection {
         case .idle:
             cell.textLabel?.text = "测试连接"
-            cell.textLabel?.textColor = .label
+            cell.textLabel?.textColor = ReadingColors.text
             cell.detailTextLabel?.text = "填写地址后会自动测试"
             cell.imageView?.image = UIImage(systemName: "bolt.horizontal.circle")
         case .testing:
@@ -339,7 +339,7 @@ final class ProbeInstanceEditorViewController: UITableViewController {
             cell.imageView?.image = UIImage(systemName: "bolt.horizontal.circle")
         case .success(let version, let count):
             cell.textLabel?.text = "连接成功"
-            cell.textLabel?.textColor = .label
+            cell.textLabel?.textColor = ReadingColors.text
             cell.detailTextLabel?.text = connectionDetail(version: version, count: count)
             cell.imageView?.image = UIImage(systemName: "checkmark.circle.fill")
             cell.imageView?.tintColor = .systemGreen

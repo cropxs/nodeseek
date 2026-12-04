@@ -677,7 +677,7 @@ final class SeekMailProgressBar: UIView {
         background.translatesAutoresizingMaskIntoConstraints = false
         addSubview(background)
 
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.numberOfLines = 0
         label.accessibilityIdentifier = "seek-mail-progress-text"
         progressView.progressTintColor = .label
@@ -725,7 +725,7 @@ final class SeekMailProgressBar: UIView {
         button.isHidden = actionTitle == nil
         if let actionTitle {
             var configuration = UIButton.Configuration.plain()
-            configuration.baseForegroundColor = .label
+            configuration.baseForegroundColor = ReadingColors.text
             configuration.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 6)
             var title = AttributedString(actionTitle)
             title.font = SeekMailFont.of(.footnote, weight: .semibold)

@@ -149,7 +149,7 @@ final class SeekMailBindViewController: UIViewController, UITextFieldDelegate {
         var pasteConfiguration = UIButton.Configuration.gray()
         pasteConfiguration.title = SeekMailL10n.text("粘贴")
         pasteConfiguration.cornerStyle = .capsule
-        pasteConfiguration.baseForegroundColor = .label
+        pasteConfiguration.baseForegroundColor = ReadingColors.text
         pasteConfiguration.buttonSize = .small
         let pasteButton = UIButton(configuration: pasteConfiguration)
         pasteButton.accessibilityIdentifier = "seek-mail-bind-paste"
@@ -204,7 +204,7 @@ final class SeekMailBindViewController: UIViewController, UITextFieldDelegate {
         linkConfiguration.imagePlacement = .trailing
         linkConfiguration.imagePadding = 4
         linkConfiguration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
-        linkConfiguration.baseForegroundColor = .label
+        linkConfiguration.baseForegroundColor = ReadingColors.text
         let linkButton = UIButton(configuration: linkConfiguration)
         linkButton.accessibilityIdentifier = "seek-mail-bind-open-console"
         linkButton.addAction(UIAction { [weak self] _ in self?.openConsole() }, for: .touchUpInside)
@@ -343,7 +343,7 @@ final class SeekMailBindViewController: UIViewController, UITextFieldDelegate {
         configuration.title = title
         configuration.image = UIImage(systemName: symbolName)
         configuration.imagePadding = 10
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 36)
         let button = UIButton(configuration: configuration)
         button.contentHorizontalAlignment = .leading
@@ -438,7 +438,7 @@ final class SeekMailKeyHelpViewController: UITableViewController {
         default:
             content = .cell()
             content.text = SeekMailL10n.text("打开 seek.li 开发者页面")
-            content.textProperties.color = .label
+            content.textProperties.color = ReadingColors.text
             content.textProperties.font = .preferredFont(forTextStyle: .headline)
             content.image = UIImage(systemName: "safari")
             content.imageProperties.tintColor = .label

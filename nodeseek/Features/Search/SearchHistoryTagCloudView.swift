@@ -218,7 +218,7 @@ final class SearchHistoryChipButton: UIButton {
 
         var configuration = UIButton.Configuration.plain()
         configuration.title = title
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.background.backgroundColor = .tertiarySystemFill
         configuration.cornerStyle = .capsule
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 14, bottom: 7, trailing: trailing)

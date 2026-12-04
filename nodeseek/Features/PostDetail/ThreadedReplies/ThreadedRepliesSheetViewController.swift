@@ -149,7 +149,7 @@ final class ThreadedRepliesSheetViewController: UIViewController, UICollectionVi
             compatibleWith: traitCollection
         )
         titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.textColor = .label
+        titleLabel.textColor = ReadingColors.text
         titleLabel.accessibilityTraits = .header
         titleLabel.accessibilityIdentifier = "threaded-replies-title"
 
@@ -762,7 +762,7 @@ private final class ThreadedReplyCell: UICollectionViewCell {
             for: AppTypography.commentAuthorFont(),
             compatibleWith: traitCollection
         )
-        authorLabel.textColor = .label
+        authorLabel.textColor = ReadingColors.text
         authorLabel.adjustsFontForContentSizeCategory = true
         authorLabel.numberOfLines = 1
         authorLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

@@ -49,7 +49,7 @@ final class DetailIFrameLinkView: UIControl {
 
     private func configureLabels() {
         titleLabel.font = DetailIFrameLinkLayout.titleFont
-        titleLabel.textColor = .label
+        titleLabel.textColor = ReadingColors.text
         titleLabel.numberOfLines = 1
         titleLabel.text = DetailIFrameLinkLayout.titleText(displayDomain: iframeBlock.displayDomain)
         addSubview(titleLabel)

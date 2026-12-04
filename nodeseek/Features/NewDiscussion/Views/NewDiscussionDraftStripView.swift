@@ -152,7 +152,7 @@ final class NewDiscussionDraftStripView: UIView {
 
         var undoConfiguration = UIButton.Configuration.plain()
         undoConfiguration.title = "撤销"
-        undoConfiguration.baseForegroundColor = .label
+        undoConfiguration.baseForegroundColor = ReadingColors.text
         undoConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
         undoConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var updated = attributes

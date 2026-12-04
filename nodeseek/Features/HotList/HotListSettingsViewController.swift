@@ -165,7 +165,7 @@ final class HotListSettingsViewController: UITableViewController, UITextFieldDel
             var content = cell.defaultContentConfiguration()
             content.text = HotListL10n.text("恢复默认地址")
             content.textProperties.alignment = .center
-            content.textProperties.color = .label
+            content.textProperties.color = ReadingColors.text
             cell.contentConfiguration = content
             cell.accessibilityTraits = .button
             cell.accessibilityIdentifier = "hot-list-settings-reset"
@@ -372,7 +372,7 @@ final class HotListURLFieldCell: UITableViewCell {
         field.font = UIFontMetrics(forTextStyle: .subheadline)
             .scaledFont(for: .monospacedSystemFont(ofSize: 14, weight: .regular))
         field.adjustsFontForContentSizeCategory = true
-        field.textColor = .label
+        field.textColor = ReadingColors.text
         field.keyboardType = .URL
         field.textContentType = .URL
         field.autocapitalizationType = .none

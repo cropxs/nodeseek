@@ -738,7 +738,7 @@ final class AuthorBadgeLabel: UILabel {
     }
 
     private func applyColors() {
-        textColor = isMuted ? .systemRed : .label
+        textColor = isMuted ? .systemRed : ReadingColors.text
         layer.borderColor = (isMuted ? UIColor.systemRed : UIColor.separator).resolvedColor(with: traitCollection).cgColor
     }
 
@@ -812,7 +812,7 @@ final class DetailRiskWarningView: UIView {
         label.text = Self.message
         label.font = .preferredFont(forTextStyle: .subheadline)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.numberOfLines = 0
         for view in [icon, label] {
             view.translatesAutoresizingMaskIntoConstraints = false

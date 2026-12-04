@@ -64,7 +64,7 @@ final class LinkSelectionSheetViewController: UITableViewController {
         configuration.text = candidate.title
         configuration.secondaryText = candidate.subtitle
         configuration.textProperties.font = .preferredFont(forTextStyle: .body)
-        configuration.textProperties.color = .label
+        configuration.textProperties.color = ReadingColors.text
         configuration.secondaryTextProperties.font = .preferredFont(forTextStyle: .caption1)
         configuration.secondaryTextProperties.color = .secondaryLabel
         configuration.secondaryTextProperties.numberOfLines = 2
@@ -92,7 +92,7 @@ final class LinkSelectionSheetViewController: UITableViewController {
         let titleLabel = UILabel()
         titleLabel.text = "选择链接"
         titleLabel.font = .preferredFont(forTextStyle: .headline)
-        titleLabel.textColor = .label
+        titleLabel.textColor = ReadingColors.text
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
 

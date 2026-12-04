@@ -61,7 +61,7 @@ enum SeekMailFormat {
             guard found.location != NSNotFound else { break }
             result.addAttributes([
                 .backgroundColor: UIColor.systemYellow.withAlphaComponent(0.35),
-                .foregroundColor: UIColor.label
+                .foregroundColor: ReadingColors.text
             ], range: found)
             let next = found.location + found.length
             range = NSRange(location: next, length: nsText.length - next)

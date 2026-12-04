@@ -59,7 +59,7 @@ final class PostListSortToggleButton: UIButton {
     func apply(sortMode: PostListSortMode, expanded: Bool) {
         let title = sortMode.accessibilityTitle
         var configuration = UIButton.Configuration.plain()
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12)
         configuration.title = expanded ? title : nil
         configuration.titleLineBreakMode = .byTruncatingTail

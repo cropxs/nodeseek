@@ -113,7 +113,7 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
         let label = UILabel()
         label.text = "请完成 Cloudflare 安全验证，通过后将自动关闭并返回"
         label.font = .preferredFont(forTextStyle: .footnote)
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.numberOfLines = 0
         label.translatesAutoresizingMaskIntoConstraints = false
         return label

@@ -164,7 +164,7 @@ final class LoadedCommentPreviewViewController: UIViewController {
 
         var fullPostConfiguration = UIButton.Configuration.bordered()
         fullPostConfiguration.title = DetailListStrings.text("entry-open-full-post")
-        fullPostConfiguration.baseForegroundColor = .label
+        fullPostConfiguration.baseForegroundColor = ReadingColors.text
         fullPostConfiguration.cornerStyle = .medium
         fullPostConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
         fullPostButton.configuration = fullPostConfiguration
@@ -175,7 +175,7 @@ final class LoadedCommentPreviewViewController: UIViewController {
         var revealConfiguration = UIButton.Configuration.filled()
         revealConfiguration.title = DetailListStrings.text("preview-show-floor")
         revealConfiguration.baseBackgroundColor = ReadingColors.secondaryBackground
-        revealConfiguration.baseForegroundColor = .label
+        revealConfiguration.baseForegroundColor = ReadingColors.text
         revealConfiguration.cornerStyle = .medium
         revealConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
         revealButton.configuration = revealConfiguration

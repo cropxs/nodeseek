@@ -65,7 +65,7 @@ final class SearchViewController: UIViewController {
         configuration.titleLineBreakMode = .byTruncatingTail
         configuration.imagePlacement = .trailing
         configuration.imagePadding = 4
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
             var outgoing = incoming
@@ -179,7 +179,7 @@ final class SearchViewController: UIViewController {
             systemName: "chevron.left",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
         )
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.contentInsets = .zero
 
         let button = UIButton(type: .system)

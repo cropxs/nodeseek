@@ -73,7 +73,7 @@ final class PostListView: UIView {
         let label = UILabel()
         label.text = NSLocalizedString("加载失败", tableName: "Search", comment: "")
         label.font = .preferredFont(forTextStyle: .headline)
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.textAlignment = .center
         label.adjustsFontForContentSizeCategory = true
         return label

@@ -88,7 +88,7 @@ final class PostDetailPagePickerViewController: UIViewController {
     private func configureLabels() {
         titleLabel.text = "跳到第几页"
         titleLabel.font = .preferredFont(forTextStyle: .headline)
-        titleLabel.textColor = .label
+        titleLabel.textColor = ReadingColors.text
 
         var subtitle = "共 \(totalPages) 页 · 当前第 \(currentPage) 页"
         if exitsAuthorFilter {
@@ -110,7 +110,7 @@ final class PostDetailPagePickerViewController: UIViewController {
     private func configureQuickButton(_ button: UIButton, title: String, page: Int) {
         var configuration = UIButton.Configuration.bordered()
         configuration.title = title
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.baseBackgroundColor = ReadingColors.secondaryBackground
         configuration.cornerStyle = .medium
         button.configuration = configuration
@@ -227,7 +227,7 @@ private final class PageCell: UICollectionViewCell {
         contentView.layer.cornerRadius = 10
         contentView.layer.cornerCurve = .continuous
 
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.textAlignment = .center
         label.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(label)

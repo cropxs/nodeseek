@@ -485,7 +485,7 @@ class SettingsViewController: UITableViewController {
             rows.append(.manualAppearanceMode)
         }
         rows.append(.textColor)
-        let branchTraits = view.window?.traitCollection ?? traitCollection
+        let branchTraits = view.window?.windowScene?.traitCollection ?? view.window?.traitCollection ?? traitCollection
         if appAppearanceSettings.isDarkActive(for: branchTraits) {
             rows.append(.darkBackgroundShade)
         }

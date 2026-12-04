@@ -45,7 +45,7 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
         label.text = AccountsL10n.text("在独立会话中登录新账号，取消不会影响当前登录状态")
         label.font = .preferredFont(forTextStyle: .footnote)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.numberOfLines = 0
         label.textAlignment = .natural
         label.translatesAutoresizingMaskIntoConstraints = false

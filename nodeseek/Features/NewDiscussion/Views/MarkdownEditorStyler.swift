@@ -9,7 +9,7 @@ import UIKit
 enum MarkdownEditorStyler {
     /// 系统二级灰在浅色背景上对比度不足，编辑内容和提示使用深浅色分别校准的辅助色。
     static var secondaryTextColor: UIColor {
-        UIColor(named: "ComposerSecondaryText") ?? .label
+        ReadingColors.text.withAlphaComponent(0.55)
     }
 
     static func baseFont(compatibleWith traits: UITraitCollection? = nil) -> UIFont {
@@ -17,7 +17,7 @@ enum MarkdownEditorStyler {
     }
 
     static func baseAttributes(compatibleWith traits: UITraitCollection? = nil) -> [NSAttributedString.Key: Any] {
-        [.font: baseFont(compatibleWith: traits), .foregroundColor: UIColor.label]
+        [.font: baseFont(compatibleWith: traits), .foregroundColor: ReadingColors.text]
     }
 
     static func apply(to textView: UITextView) {
@@ -55,20 +55,20 @@ enum MarkdownEditorStyler {
         case .inlineCode, .codeBlock:
             return [
                 .font: UIFont.monospacedSystemFont(ofSize: baseFont.pointSize, weight: .regular),
-                .foregroundColor: UIColor.label,
+                .foregroundColor: ReadingColors.text,
                 .backgroundColor: UIColor.secondarySystemFill
             ]
         case .quote:
             return [.foregroundColor: secondaryTextColor]
         case .link:
             return [
-                .foregroundColor: UIColor.label,
+                .foregroundColor: ReadingColors.text,
                 .underlineStyle: NSUnderlineStyle.single.rawValue,
-                .underlineColor: UIColor.label
+                .underlineColor: ReadingColors.text
             ]
         case .image:
             // 图片地址也是需要核对、编辑的正文，不能按装饰信息弱化。
-            return [.foregroundColor: UIColor.label]
+            return [.foregroundColor: ReadingColors.text]
         }
     }
 }

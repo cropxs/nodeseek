@@ -34,7 +34,7 @@ final class ProbeSearchBarView: UIView, UITextFieldDelegate {
         icon.setContentHuggingPriority(.required, for: .horizontal)
         textField.placeholder = "搜索名称、地区、分组"
         textField.font = .systemFont(ofSize: 16)
-        textField.textColor = .label
+        textField.textColor = ReadingColors.text
         textField.clearButtonMode = .whileEditing
         textField.returnKeyType = .search
         textField.autocorrectionType = .no

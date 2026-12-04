@@ -28,7 +28,7 @@ final class PostDetailNavigationAuthorTitleView: UIView {
         let label = UILabel()
         label.font = .preferredFont(forTextStyle: .subheadline)
         label.adjustsFontForContentSizeCategory = true
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.lineBreakMode = .byTruncatingTail
         label.numberOfLines = 1
         label.translatesAutoresizingMaskIntoConstraints = false

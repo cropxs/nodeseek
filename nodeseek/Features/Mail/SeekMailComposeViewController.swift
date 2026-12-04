@@ -94,7 +94,7 @@ final class SeekMailComposeViewController: UIViewController {
         view.addSubview(scrollView)
 
         var senderConfiguration = UIButton.Configuration.plain()
-        senderConfiguration.baseForegroundColor = .label
+        senderConfiguration.baseForegroundColor = ReadingColors.text
         senderConfiguration.image = UIImage(systemName: "chevron.up.chevron.down")
         senderConfiguration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
         senderConfiguration.imagePlacement = .trailing
@@ -122,7 +122,7 @@ final class SeekMailComposeViewController: UIViewController {
 
         bodyView.inputAccessoryView = keyboardToolbar
         bodyView.font = SeekMailFont.of(.body)
-        bodyView.textColor = .label
+        bodyView.textColor = ReadingColors.text
         bodyView.backgroundColor = .clear
         bodyView.isScrollEnabled = false
         bodyView.textContainerInset = UIEdgeInsets(top: 12, left: 0, bottom: 12, right: 0)

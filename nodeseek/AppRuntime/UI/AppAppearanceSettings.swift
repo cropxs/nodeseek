@@ -170,6 +170,7 @@ final class AppAppearanceSettings {
         return clampBrightness(stored)
     }()
     private nonisolated(unsafe) static var cachedSharedCustomShadeActive = false
+    private nonisolated(unsafe) static var cachedIsWindowManaged = false
 
     private enum DefaultKey {
         static let autoSwitchBackground = "appAppearance.autoSwitchBackground"
@@ -215,9 +216,20 @@ final class AppAppearanceSettings {
         lock.withLock { cachedSharedCustomShadeActive }
     }
 
+    nonisolated static var isWindowManaged: Bool {
+        lock.withLock { cachedIsWindowManaged }
+    }
+
     nonisolated static func setCustomShadeActive(_ active: Bool) {
         lock.withLock {
             cachedSharedCustomShadeActive = active
+            cachedIsWindowManaged = true
+        }
+    }
+
+    nonisolated static func setWindowManaged(_ managed: Bool) {
+        lock.withLock {
+            cachedIsWindowManaged = managed
         }
     }
 
@@ -340,20 +352,21 @@ enum AppAppearanceCoordinator {
     }
 
     static func apply(to window: UIWindow, settings: AppAppearanceSettings = .shared) {
-        let targetWindowStyle = settings.overrideUserInterfaceStyle
-        if window.overrideUserInterfaceStyle != targetWindowStyle {
-            window.overrideUserInterfaceStyle = targetWindowStyle
-        }
-
-        let darkBranch = settings.isDarkActive(for: window.traitCollection)
+        // 用 windowScene 的原始外观判断系统深浅色，避免被 window 自己的 overrideUserInterfaceStyle 遮蔽。
+        let branchTraits = window.windowScene?.traitCollection ?? window.traitCollection
+        let darkBranch = settings.isDarkActive(for: branchTraits)
         if settings === AppAppearanceSettings.shared {
             AppAppearanceSettings.setCustomShadeActive(darkBranch)
             AppAppearanceSettings.syncSharedTextBrightness(settings.textBrightness)
         }
 
-        // 前景明暗样式完全由手动「文字颜色」滑条决定；背景灰度不再自动改动文字颜色。
-        let contentStyle: UIUserInterfaceStyle = settings.textBrightness >= 0.5 ? .dark : .light
-        applyContentStyle(contentStyle, to: window.rootViewController)
+        // 将前缀明暗样式直接设到整个 window，所有模态页、弹窗、导航栏、工具条与键盘统一生效。
+        let windowStyle: UIUserInterfaceStyle = settings.textBrightness >= 0.5 ? .dark : .light
+        if window.overrideUserInterfaceStyle != windowStyle {
+            window.overrideUserInterfaceStyle = windowStyle
+        }
+        window.tintColor = settings === AppAppearanceSettings.shared ? ReadingColors.text : settings.textColor
+        clearRootContentStyleOverride(window.rootViewController)
 
         reapplyColor(on: window) { ReadingColors.background }
         refreshViewControllerTree(from: window.rootViewController)
@@ -369,18 +382,17 @@ enum AppAppearanceCoordinator {
         }
     }
 
-    private static func applyContentStyle(_ style: UIUserInterfaceStyle, to viewController: UIViewController?) {
+    private static func clearRootContentStyleOverride(_ viewController: UIViewController?) {
         guard let viewController else { return }
-        if !(viewController is ProfileAvatarCropViewController) {
-            if viewController.overrideUserInterfaceStyle != style {
-                viewController.overrideUserInterfaceStyle = style
-            }
+        if !(viewController is ProfileAvatarCropViewController),
+           viewController.overrideUserInterfaceStyle != .unspecified {
+            viewController.overrideUserInterfaceStyle = .unspecified
         }
         var currentPresented = viewController.presentedViewController
         while let presented = currentPresented {
             if !(presented is ProfileAvatarCropViewController),
-               presented.overrideUserInterfaceStyle != style {
-                presented.overrideUserInterfaceStyle = style
+               presented.overrideUserInterfaceStyle != .unspecified {
+                presented.overrideUserInterfaceStyle = .unspecified
             }
             currentPresented = presented.presentedViewController
         }

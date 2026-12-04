@@ -102,7 +102,7 @@ final class NewDiscussionSettingsViewController: UIViewController {
 
         var doneConfiguration = UIButton.Configuration.plain()
         doneConfiguration.title = "完成"
-        doneConfiguration.baseForegroundColor = .label
+        doneConfiguration.baseForegroundColor = ReadingColors.text
         doneConfiguration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var updated = attributes
             updated.font = .preferredFont(forTextStyle: .body).withSymbolicTraits(.traitBold)
@@ -186,7 +186,7 @@ final class NewDiscussionSettingsViewController: UIViewController {
 
         var retryConfiguration = UIButton.Configuration.plain()
         retryConfiguration.title = "重试"
-        retryConfiguration.baseForegroundColor = .label
+        retryConfiguration.baseForegroundColor = ReadingColors.text
         rankRetryButton.configuration = retryConfiguration
         rankRetryButton.setContentHuggingPriority(.required, for: .horizontal)
         rankRetryButton.addAction(UIAction { [weak self] _ in self?.onRetryUserLevel?() }, for: .touchUpInside)

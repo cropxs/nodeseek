@@ -201,7 +201,7 @@ final class ProbeGlobeViewController: UIViewController, UITableViewDataSource, U
             config = .gray()
         }
         config.cornerStyle = .capsule
-        config.baseForegroundColor = .label
+        config.baseForegroundColor = ReadingColors.text
         config.image = UIImage(systemName: state.symbol)
         config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
         config.showsActivityIndicator = state == .locating

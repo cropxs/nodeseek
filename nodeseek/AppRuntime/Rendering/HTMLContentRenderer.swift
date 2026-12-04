@@ -55,7 +55,7 @@ struct HTMLContentRenderer {
         attributed.addAttributes(
             [
                 .font: AppTypography.commentBodyFont(),
-                .foregroundColor: UIColor.label
+                .foregroundColor: ReadingColors.text
             ],
             range: NSRange(location: 0, length: attributed.length)
         )

@@ -96,7 +96,7 @@ final class SeekMailCreateMailboxViewController: UIViewController, UITextFieldDe
         prefixField.addAction(UIAction { [weak self] _ in self?.inputChanged() }, for: .editingChanged)
 
         var checkConfiguration = UIButton.Configuration.plain()
-        checkConfiguration.baseForegroundColor = .label
+        checkConfiguration.baseForegroundColor = ReadingColors.text
         var checkTitle = AttributedString(SeekMailL10n.text("检查"))
         checkTitle.font = SeekMailFont.of(.body, weight: .semibold)
         checkConfiguration.attributedTitle = checkTitle

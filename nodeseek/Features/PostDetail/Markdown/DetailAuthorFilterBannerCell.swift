@@ -21,7 +21,7 @@ final class DetailAuthorFilterBannerCell: UICollectionViewCell {
         icon.contentMode = .scaleAspectFit
         icon.tintColor = .secondaryLabel
         icon.setContentHuggingPriority(.required, for: .horizontal)
-        message.textColor = .label
+        message.textColor = ReadingColors.text
         message.adjustsFontForContentSizeCategory = true
         message.lineBreakMode = .byTruncatingTail
         message.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

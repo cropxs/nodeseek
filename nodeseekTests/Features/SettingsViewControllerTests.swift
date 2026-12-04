@@ -1324,6 +1324,55 @@ struct SettingsViewControllerTests {
         #expect(tableView.numberOfRows(inSection: 0) == 13)
     }
 
+    @Test func windowCoordinatorAndMarkdownEditorFollowManualTextColorAcrossModals() throws {
+        let suiteName = "settings-modal-appearance-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let previousShade = AppAppearanceSettings.shared.darkShade
+        let previousBrightness = AppAppearanceSettings.shared.textBrightness
+        let previousCustomActive = AppAppearanceSettings.isCustomShadeActive
+        let previousWindowManaged = AppAppearanceSettings.isWindowManaged
+        defer {
+            AppAppearanceSettings.shared.setDarkShade(previousShade)
+            AppAppearanceSettings.shared.setTextBrightness(previousBrightness)
+            AppAppearanceSettings.setCustomShadeActive(previousCustomActive)
+            AppAppearanceSettings.setWindowManaged(previousWindowManaged)
+        }
+
+        AppAppearanceSettings.shared.setDarkShade(.mistWhite)
+        AppAppearanceSettings.shared.setTextBrightness(0.0)
+
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        let rootVC = UIViewController()
+        window.rootViewController = rootVC
+
+        // 文字颜色为纯黑时，window 本身应用 .light，确保所有模态弹出页面和键盘不串成白色。
+        let customSettings = AppAppearanceSettings(userDefaults: defaults)
+        customSettings.setAutoSwitchBackground(false)
+        customSettings.setManualMode(.dark)
+        customSettings.setDarkShade(.mistWhite)
+        customSettings.setTextBrightness(0.0)
+        AppAppearanceCoordinator.apply(to: window, settings: customSettings)
+        #expect(window.overrideUserInterfaceStyle == .light)
+        #expect(rootVC.overrideUserInterfaceStyle == .unspecified)
+
+        // 验证发帖正文样式在深色 trait 下依然取手动纯黑文字颜色。
+        let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
+        let editorColor = try #require(MarkdownEditorStyler.baseAttributes(compatibleWith: darkTraits)[.foregroundColor] as? UIColor)
+        var r: CGFloat = 1
+        var g: CGFloat = 1
+        var b: CGFloat = 1
+        var a: CGFloat = 0
+        #expect(editorColor.resolvedColor(with: darkTraits).getRed(&r, green: &g, blue: &b, alpha: &a))
+        #expect(r == 0 && g == 0 && b == 0 && a == 1)
+
+        // 拉到纯白后 window 切换为 .dark，但不影响背景灰度本身。
+        customSettings.setTextBrightness(1.0)
+        AppAppearanceCoordinator.apply(to: window, settings: customSettings)
+        #expect(window.overrideUserInterfaceStyle == .dark)
+    }
+
     private func findControl(in root: UIView, accessibilityIdentifier: String) -> UIControl? {
         if let control = root as? UIControl, control.accessibilityIdentifier == accessibilityIdentifier {
             return control

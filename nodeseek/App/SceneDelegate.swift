@@ -95,6 +95,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        if let window {
+            AppAppearanceCoordinator.apply(to: window)
+        }
         Task { @MainActor [weak self] in
             guard let self else { return }
             await launchTask?.value
@@ -108,6 +111,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
+        if let window {
+            AppAppearanceCoordinator.apply(to: window)
+        }
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {

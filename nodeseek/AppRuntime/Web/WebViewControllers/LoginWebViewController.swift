@@ -37,7 +37,7 @@ final class LoginWebViewController: BaseWebViewController {
         let label = UILabel()
         label.text = "登录成功后将自动关闭"
         label.font = .preferredFont(forTextStyle: .footnote)
-        label.textColor = .label
+        label.textColor = ReadingColors.text
         label.numberOfLines = 0
         label.textAlignment = .natural
         label.translatesAutoresizingMaskIntoConstraints = false

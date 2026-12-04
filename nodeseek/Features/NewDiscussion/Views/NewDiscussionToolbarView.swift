@@ -136,7 +136,7 @@ final class NewDiscussionToolbarView: UIView {
         configuration.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(textStyle: .footnote)
         configuration.imagePadding = 4
         configuration.cornerStyle = .capsule
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.background.backgroundColor = .secondarySystemFill
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 10, bottom: 7, trailing: 10)
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
@@ -167,7 +167,7 @@ final class NewDiscussionToolbarView: UIView {
         // 选中态用 .label 反色，深浅模式下自动是黑底白字 / 白底黑字。
         button.configurationUpdateHandler = { button in
             var updated = button.configuration
-            updated?.baseForegroundColor = button.isSelected ? .systemBackground : .label
+            updated?.baseForegroundColor = button.isSelected ? .systemBackground : ReadingColors.text
             updated?.background.backgroundColor = button.isSelected ? .label : .clear
             button.configuration = updated
         }

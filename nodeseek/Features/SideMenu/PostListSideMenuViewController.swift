@@ -259,7 +259,7 @@ final class PostListSideMenuViewController: UIViewController {
         configuration.image = UIImage(systemName: systemImageName, withConfiguration: symbolConfiguration)
             .map { fixedWidthMenuIcon($0) }
         configuration.imagePadding = 10
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14)
         configuration.title = title
         button.configuration = configuration
@@ -545,7 +545,7 @@ final class PostListSideMenuViewController: UIViewController {
     private func applyNotificationColor() {
         var configuration = notificationButton.configuration
         let iconColor: UIColor = (notificationUnreadCount?.all ?? 0) > 0 ? .systemRed : .label
-        configuration?.baseForegroundColor = .label
+        configuration?.baseForegroundColor = ReadingColors.text
         configuration?.imageColorTransformer = UIConfigurationColorTransformer { _ in iconColor }
         notificationButton.configuration = configuration
     }

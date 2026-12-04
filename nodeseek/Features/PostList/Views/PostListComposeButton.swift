@@ -22,7 +22,7 @@ final class PostListComposeButton: UIButton {
             installFallbackBackground()
         }
         configuration.cornerStyle = .capsule
-        configuration.baseForegroundColor = .label
+        configuration.baseForegroundColor = ReadingColors.text
         configuration.image = UIImage(
             systemName: "square.and.pencil",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)

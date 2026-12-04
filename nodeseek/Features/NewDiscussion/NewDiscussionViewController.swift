@@ -94,7 +94,25 @@ final class NewDiscussionViewController: UIViewController {
             name: UIResponder.keyboardWillChangeFrameNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appAppearanceDidChange),
+            name: AppAppearanceSettings.didChangeNotification,
+            object: nil
+        )
         presenter.viewDidLoad()
+    }
+
+    @objc private func appAppearanceDidChange() {
+        view.backgroundColor = ReadingColors.background
+        titleTextView.textColor = ReadingColors.text
+        titlePlaceholder.textColor = MarkdownEditorStyler.secondaryTextColor
+        bodyPlaceholder.textColor = MarkdownEditorStyler.secondaryTextColor
+        statusLabel.textColor = MarkdownEditorStyler.secondaryTextColor
+        MarkdownEditorStyler.apply(to: bodyTextView)
+        if let lastState {
+            render(lastState)
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -262,7 +280,7 @@ final class NewDiscussionViewController: UIViewController {
     private func setupTitle() {
         titleTextView.font = .preferredFont(forTextStyle: .title2).withWeight(.bold)
         titleTextView.adjustsFontForContentSizeCategory = true
-        titleTextView.textColor = .label
+        titleTextView.textColor = ReadingColors.text
         titleTextView.backgroundColor = .clear
         titleTextView.isScrollEnabled = false
         titleTextView.textContainerInset = UIEdgeInsets(top: 10, left: 16, bottom: 10, right: 16)
@@ -926,9 +944,9 @@ extension NewDiscussionViewController: NewDiscussionViewProtocol {
         )
         // 没选板块时用描边提示还差这一步，选了之后是普通灰底胶囊。
         settingsConfiguration?.background.backgroundColor = needsCategory ? .clear : .secondarySystemFill
-        settingsConfiguration?.background.strokeColor = needsCategory ? .label : nil
+        settingsConfiguration?.background.strokeColor = needsCategory ? ReadingColors.text : nil
         settingsConfiguration?.background.strokeWidth = needsCategory ? 1.5 : 0
-        settingsConfiguration?.baseForegroundColor = state.category == .inside ? .systemOrange : .label
+        settingsConfiguration?.baseForegroundColor = state.category == .inside ? .systemOrange : ReadingColors.text
         if let floor = state.editingCommentFloor {
             // 评论没有板块和阅读限制，中间只标出在编辑哪一楼。
             var title = AttributedString("编辑评论")
