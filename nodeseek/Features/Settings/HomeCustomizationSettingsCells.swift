@@ -35,8 +35,11 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
         let label = UILabel()
         label.textColor = .secondaryLabel
         label.textAlignment = .center
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.65
+        label.backgroundColor = .secondarySystemBackground
+        label.layer.cornerRadius = 5
+        label.layer.cornerCurve = .continuous
+        label.layer.masksToBounds = true
+        label.layer.borderWidth = 0.75
         label.numberOfLines = 1
         return label
     }()
@@ -76,8 +79,11 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
         let label = UILabel()
         label.textColor = .secondaryLabel
         label.textAlignment = .center
-        label.adjustsFontSizeToFitWidth = true
-        label.minimumScaleFactor = 0.65
+        label.backgroundColor = .secondarySystemBackground
+        label.layer.cornerRadius = 5
+        label.layer.cornerCurve = .continuous
+        label.layer.masksToBounds = true
+        label.layer.borderWidth = 0.75
         label.numberOfLines = 1
         return label
     }()
@@ -263,6 +269,7 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
             boardLabel.isHidden = false
             boardLabel.font = layout.boardFont
             boardLabel.text = boardText
+            boardLabel.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
             boardLabel.frame = boardFrame.offsetBy(dx: 0, dy: yOffset)
         } else {
             boardLabel.isHidden = true

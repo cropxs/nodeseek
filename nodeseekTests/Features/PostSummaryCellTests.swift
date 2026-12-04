@@ -360,7 +360,7 @@ struct PostSummaryCellTests {
         #expect(cell.debugMetadataAttributedText !== initialMetadata)
     }
 
-    @Test func homeLayoutPlacesBoardOnLeftAndMiniAvatarWithStatsOnMetaRow() throws {
+    @Test func homeLayoutPlacesBoxedBoardAtTitleTopRightAlignedWithStats() throws {
         let post = PostSummary(
             id: "11",
             title: "热榜风格测试标题",
@@ -383,7 +383,10 @@ struct PostSummaryCellTests {
         let boardFrame = try #require(layout.boardFrame)
         let avatarFrame = try #require(layout.avatarFrame)
         #expect(layout.boardText == "技术")
-        #expect(boardFrame.maxX < layout.titleFrame.minX)
+        #expect(layout.titleFrame.minX == 16)
+        #expect(boardFrame.minX > layout.titleFrame.maxX)
+        #expect(abs(boardFrame.maxX - layout.statsFrame.maxX) < 0.5)
+        #expect(layout.boardFont.pointSize == HomePostLayoutStyle.default.titleFont().pointSize)
         #expect(avatarFrame.size == CGSize(width: 16, height: 16))
         #expect(avatarFrame.minY >= layout.titleFrame.maxY)
         #expect(layout.metadataFrame.minX > avatarFrame.maxX)

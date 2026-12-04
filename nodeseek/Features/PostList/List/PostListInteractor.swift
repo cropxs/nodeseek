@@ -48,11 +48,18 @@ final class PostListInteractor: PostListHostInteractorInput {
                 }
             } catch {
                 AppLog.error(.postList, "帖子列表加载失败，category=\(category.rawValue), sort=\(sortMode.rawValue), page=\(page): \(error.localizedDescription)")
+                let message = NodeSeekDebugConfig.enableNetworkDiagnostics
+                    ? UserFacingError.detailedMessage(
+                        for: error,
+                        fallback: error.localizedDescription,
+                        matchingPathContains: "nodeseek.com"
+                    )
+                    : error.localizedDescription
                 await MainActor.run {
                     if isLoadMore {
-                        presenter?.didFailLoadMorePosts(error: error.localizedDescription, page: page, category: category, sortMode: sortMode, generation: generation)
+                        presenter?.didFailLoadMorePosts(error: message, page: page, category: category, sortMode: sortMode, generation: generation)
                     } else {
-                        presenter?.didFailLoadPosts(error: error.localizedDescription, category: category, sortMode: sortMode, generation: generation)
+                        presenter?.didFailLoadPosts(error: message, category: category, sortMode: sortMode, generation: generation)
                     }
                 }
             }

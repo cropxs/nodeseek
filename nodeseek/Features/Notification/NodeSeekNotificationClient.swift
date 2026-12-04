@@ -153,7 +153,11 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
         components?.path = path
         components?.queryItems = queryItems
         let url = components?.url ?? baseURL.appendingPathComponent(path)
-        var request = URLRequest(url: url)
+        var request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 12
+        )
         WebRequestFingerprint.applyJSONHeaders(to: &request, referer: referer)
         return request
     }
@@ -162,32 +166,73 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
         let startedAt = Date()
         let method = request.notificationLogMethod
         let target = request.notificationLogURL
+        let traceURL = request.url ?? baseURL
+        let diagnostics = NetworkDiagnosticRecorder.shared
+        diagnostics.beginTrace(url: traceURL, module: "通知API", method: method)
         AppLog.info(.service, "通知接口请求开始 method=\(method), url=\(target)")
 
         await cookiePreparer()
-        var data: Data
+        diagnostics.appendStep(
+            url: traceURL,
+            method: method,
+            detail: "HTTP 开始 \(NetworkDiagnosticRecorder.cookieDiagnosticSummary(for: traceURL))"
+        )
+
+        var data: Data = Data()
         var statusCode = 0
-        var urlResponse: URLResponse
+        var urlResponse: URLResponse?
+        var shouldFallbackToWebView = false
+
         do {
-            (data, urlResponse) = try await session.data(for: request)
+            let (httpData, httpURLResponse) = try await session.data(for: request)
+            data = httpData
+            urlResponse = httpURLResponse
+            if let httpResponse = httpURLResponse as? HTTPURLResponse {
+                statusCode = httpResponse.statusCode
+                AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), status=\(httpResponse.statusCode), contentType=\(httpResponse.mimeType ?? "nil"), bytes=\(data.count), redirected=\(httpResponse.url != request.url)")
+                diagnostics.appendStep(
+                    url: traceURL,
+                    method: method,
+                    detail: "HTTP status=\(httpResponse.statusCode), mime=\(httpResponse.mimeType ?? "nil"), bytes=\(data.count), \(AppLog.elapsedMilliseconds(since: startedAt))ms"
+                )
+                shouldFallbackToWebView = WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse)
+            }
         } catch {
+            if UserFacingError.isCancellation(error) {
+                throw error
+            }
+            let errorDetail = NetworkDiagnosticRecorder.errorDescription(error)
             AppLog.error(
                 .service,
                 "通知接口请求失败 method=\(method), url=\(target), error=\(error.localizedDescription), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
             )
-            throw error
+            diagnostics.appendStep(
+                url: traceURL,
+                method: method,
+                detail: "HTTP 异常(\(AppLog.elapsedMilliseconds(since: startedAt))ms): \(errorDetail)"
+            )
+            guard webFallback != nil else {
+                diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: errorDetail)
+                throw error
+            }
+            shouldFallbackToWebView = true
         }
 
-        if let httpResponse = urlResponse as? HTTPURLResponse {
-            statusCode = httpResponse.statusCode
-            AppLog.info(.service, "通知接口响应元信息 path=\(request.url?.path ?? "nil"), status=\(httpResponse.statusCode), contentType=\(httpResponse.mimeType ?? "nil"), bytes=\(data.count), redirected=\(httpResponse.url != request.url)")
-            if let webFallback,
-               WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: httpResponse) {
-                AppLog.warning(.service, "通知接口命中验证或异常网页，回退 WebView fetch: path=\(request.url?.path ?? "nil"), status=\(httpResponse.statusCode)")
-                if let fallbackResult = try? await webFallback(request) {
-                    statusCode = fallbackResult.0
-                    data = fallbackResult.1
+        if shouldFallbackToWebView, let webFallback {
+            AppLog.warning(.service, "通知接口触发 WebView fetch 回退: path=\(request.url?.path ?? "nil"), httpStatus=\(statusCode)")
+            diagnostics.appendStep(url: traceURL, method: method, detail: "触发 WebView fetch 回退 (httpStatus=\(statusCode))")
+            do {
+                let fallbackResult = try await webFallback(request)
+                statusCode = fallbackResult.0
+                data = fallbackResult.1
+            } catch {
+                if UserFacingError.isCancellation(error) {
+                    throw error
                 }
+                let fallbackError = NetworkDiagnosticRecorder.errorDescription(error)
+                AppLog.error(.service, "通知接口 WebView 回退失败 path=\(request.url?.path ?? "nil"), error=\(fallbackError)")
+                diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: "WebView回退失败: \(fallbackError)")
+                throw error
             }
         }
 
@@ -197,6 +242,7 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
                 .service,
                 "通知接口响应异常 method=\(method), url=\(target), status=\(statusCode), bytes=\(data.count), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
             )
+            diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: "HTTP status=\(statusCode), \(NotificationErrorLogSummary.describe(data))")
             throw NodeSeekNotificationClientError.httpStatus(statusCode)
         }
 
@@ -207,6 +253,7 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
                 .service,
                 "通知接口响应成功 method=\(method), url=\(target), status=\(status), bytes=\(data.count), responseType=\(Response.self), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
             )
+            diagnostics.finishSuccess(url: traceURL, module: "通知API", method: method, summary: "status=\(status), bytes=\(data.count)")
             return decoded
         } catch {
             let status = statusCode > 0 ? String(statusCode) : httpStatusDescription(from: urlResponse)
@@ -214,6 +261,7 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
                 .service,
                 "通知接口解析失败 method=\(method), url=\(target), status=\(status), bytes=\(data.count), responseType=\(Response.self), error=\(error.localizedDescription), elapsedMs=\(AppLog.elapsedMilliseconds(since: startedAt))"
             )
+            diagnostics.finishFailure(url: traceURL, module: "通知API", method: method, summary: "JSON解析失败(status=\(status), bytes=\(data.count)): \(error.localizedDescription)")
             throw NodeSeekNotificationClientError.invalidData
         }
     }
@@ -225,7 +273,7 @@ final class NodeSeekNotificationClient: NodeSeekNotificationClientProtocol {
         )
     }
 
-    private func httpStatusDescription(from response: URLResponse) -> String {
+    private func httpStatusDescription(from response: URLResponse?) -> String {
         guard let httpResponse = response as? HTTPURLResponse else { return "nil" }
         return String(httpResponse.statusCode)
     }

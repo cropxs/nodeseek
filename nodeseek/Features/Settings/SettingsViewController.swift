@@ -280,7 +280,7 @@ class SettingsViewController: UITableViewController {
         // 在转场开始前刷新并布局完；否则新行会按估算高度出现，在推入动画里滑到正位，看起来在跳
         UIView.performWithoutAnimation {
             tableView.reloadSections(
-                IndexSet([Section.reading.rawValue, Section.features.rawValue]),
+                IndexSet([Section.reading.rawValue, Section.features.rawValue, Section.debug.rawValue]),
                 with: .none
             )
             tableView.layoutIfNeeded()
@@ -1018,9 +1018,11 @@ class SettingsViewController: UITableViewController {
     }
 
     private func debugEntryCell(for indexPath: IndexPath) -> UITableViewCell {
-        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
         cell.textLabel?.textColor = ReadingColors.text
         cell.textLabel?.text = "调试"
+        cell.detailTextLabel?.text = NodeSeekDebugConfig.enableNetworkDiagnostics ? "网络诊断已开启" : nil
+        cell.detailTextLabel?.textColor = .secondaryLabel
         cell.imageView?.image = UIImage(systemName: "hammer")
         cell.accessoryType = .disclosureIndicator
         cell.accessibilityIdentifier = "settings-debug-cell"
@@ -1490,6 +1492,16 @@ final class SettingsAboutViewController: UITableViewController {
 }
 
 final class SettingsDebugViewController: UITableViewController {
+    private enum Section: Int, CaseIterable {
+        case general
+        case networkDiagnostics
+    }
+
+    private enum NetworkRow: Int, CaseIterable {
+        case diagnosticOutputSwitch
+        case diagnosticHistory
+    }
+
     private enum Row: Int, CaseIterable {
         case fileLogging
         case logFile
@@ -1537,11 +1549,47 @@ final class SettingsDebugViewController: UITableViewController {
         tableView.accessibilityIdentifier = "settings-debug-table-view"
     }
 
+    override func numberOfSections(in tableView: UITableView) -> Int {
+        Section.allCases.count
+    }
+
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        switch Section(rawValue: section) {
+        case .general:
+            return nil
+        case .networkDiagnostics:
+            return "网络诊断"
+        case .none:
+            return nil
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        switch Section(rawValue: section) {
+        case .general:
+            return nil
+        case .networkDiagnostics:
+            return "开启后，帖子详情、通知或列表遇到加载失败时会在错误提示中附带请求链路、HTTP 状态、Cookie 与验证诊断信息（支持一键复制）。"
+        case .none:
+            return nil
+        }
+    }
+
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        Row.visibleRows.count
+        switch Section(rawValue: section) {
+        case .general:
+            return Row.visibleRows.count
+        case .networkDiagnostics:
+            return NetworkRow.allCases.count
+        case .none:
+            return 0
+        }
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if Section(rawValue: indexPath.section) == .networkDiagnostics {
+            return networkDiagnosticsCell(for: indexPath)
+        }
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         cell.textLabel?.textColor = ReadingColors.text
         switch Row.visibleRows[indexPath.row] {
@@ -1581,6 +1629,12 @@ final class SettingsDebugViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
+        if Section(rawValue: indexPath.section) == .networkDiagnostics {
+            if NetworkRow(rawValue: indexPath.row) == .diagnosticHistory {
+                navigationController?.pushViewController(NetworkDiagnosticsViewController(), animated: true)
+            }
+            return
+        }
         switch Row.visibleRows[indexPath.row] {
         case .fileLogging:
             break
@@ -1599,8 +1653,111 @@ final class SettingsDebugViewController: UITableViewController {
         }
     }
 
+    private func networkDiagnosticsCell(for indexPath: IndexPath) -> UITableViewCell {
+        switch NetworkRow(rawValue: indexPath.row) {
+        case .diagnosticOutputSwitch:
+            let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+            cell.textLabel?.textColor = ReadingColors.text
+            cell.textLabel?.text = "网络异常时输出调试结果"
+            cell.imageView?.image = UIImage(systemName: "ladybug")
+            let toggle = UISwitch()
+            toggle.isOn = NodeSeekDebugConfig.enableNetworkDiagnostics
+            toggle.accessibilityIdentifier = "settings-network-diagnostics-switch"
+            toggle.addTarget(self, action: #selector(networkDiagnosticsSwitchChanged(_:)), for: .valueChanged)
+            cell.accessoryView = toggle
+            cell.selectionStyle = .none
+            cell.accessibilityIdentifier = "settings-network-diagnostics-cell"
+            return cell
+        case .diagnosticHistory:
+            let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
+            cell.textLabel?.textColor = ReadingColors.text
+            cell.textLabel?.text = "查看最近网络诊断"
+            let count = NetworkDiagnosticRecorder.shared.recentRecords().count
+            cell.detailTextLabel?.text = count > 0 ? "\(count) 条" : "暂无"
+            cell.detailTextLabel?.textColor = .secondaryLabel
+            cell.imageView?.image = UIImage(systemName: "waveform.path.ecg")
+            cell.accessoryType = .disclosureIndicator
+            cell.accessibilityIdentifier = "settings-network-diagnostics-history-cell"
+            return cell
+        case .none:
+            return UITableViewCell()
+        }
+    }
+
     @objc private func fileLoggingSwitchChanged(_ sender: UISwitch) {
         NodeSeekDebugConfig.enableFileLogging = sender.isOn
+    }
+
+    @objc private func networkDiagnosticsSwitchChanged(_ sender: UISwitch) {
+        NodeSeekDebugConfig.enableNetworkDiagnostics = sender.isOn
+    }
+}
+
+final class NetworkDiagnosticsViewController: UIViewController {
+    private let textView: UITextView = {
+        let textView = UITextView()
+        textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        textView.textColor = ReadingColors.text
+        textView.backgroundColor = .systemBackground
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.alwaysBounceVertical = true
+        textView.textContainerInset = UIEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
+        textView.accessibilityIdentifier = "network-diagnostics-text-view"
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        return textView
+    }()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "网络诊断记录"
+        view.backgroundColor = .systemBackground
+        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.rightBarButtonItems = [
+            UIBarButtonItem(
+                image: UIImage(systemName: "trash"),
+                style: .plain,
+                target: self,
+                action: #selector(clearTapped)
+            ),
+            UIBarButtonItem(
+                image: UIImage(systemName: "doc.on.doc"),
+                style: .plain,
+                target: self,
+                action: #selector(copyTapped)
+            ),
+            UIBarButtonItem(
+                image: UIImage(systemName: "arrow.clockwise"),
+                style: .plain,
+                target: self,
+                action: #selector(refreshTapped)
+            )
+        ]
+        view.addSubview(textView)
+        NSLayoutConstraint.activate([
+            textView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            textView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            textView.topAnchor.constraint(equalTo: view.topAnchor),
+            textView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        reloadContent()
+    }
+
+    private func reloadContent() {
+        textView.text = NetworkDiagnosticRecorder.shared.formattedHistoryText()
+    }
+
+    @objc private func refreshTapped() {
+        reloadContent()
+    }
+
+    @objc private func copyTapped() {
+        UIPasteboard.general.string = textView.text
+    }
+
+    @objc private func clearTapped() {
+        NetworkDiagnosticRecorder.shared.clear()
+        reloadContent()
     }
 }
 

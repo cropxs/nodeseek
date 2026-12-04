@@ -68,6 +68,8 @@ enum UserContentDisplayMode {
 final class UserContentErrorView: UIStackView {
     let messageLabel = UILabel()
     private let retryButton = UIButton(type: .system)
+    private let copyDiagnosticButton = UIButton(type: .system)
+    private var diagnosticText: String?
     var onRetry: (() -> Void)?
 
     init(accessibilityIdentifier: String) {
@@ -98,17 +100,36 @@ final class UserContentErrorView: UIStackView {
         retryButton.configuration = configuration
         retryButton.addTarget(self, action: #selector(retryTapped), for: .touchUpInside)
 
+        var copyConfiguration = UIButton.Configuration.tinted()
+        copyConfiguration.title = "复制诊断信息"
+        copyConfiguration.cornerStyle = .capsule
+        copyConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
+        copyDiagnosticButton.configuration = copyConfiguration
+        copyDiagnosticButton.isHidden = true
+        copyDiagnosticButton.addTarget(self, action: #selector(copyDiagnosticTapped), for: .touchUpInside)
+
         addArrangedSubview(titleLabel)
         addArrangedSubview(messageLabel)
         addArrangedSubview(retryButton)
+        addArrangedSubview(copyDiagnosticButton)
     }
 
     required init(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
+    func setCopyDiagnosticText(_ text: String?) {
+        diagnosticText = text
+        copyDiagnosticButton.isHidden = (text?.isEmpty ?? true)
+    }
+
     @objc private func retryTapped() {
         onRetry?()
+    }
+
+    @objc private func copyDiagnosticTapped() {
+        guard let diagnosticText else { return }
+        UIPasteboard.general.string = diagnosticText
     }
 }
 

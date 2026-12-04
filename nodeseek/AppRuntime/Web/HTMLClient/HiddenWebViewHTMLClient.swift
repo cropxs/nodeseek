@@ -423,7 +423,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private var lastCompletedResponse: HTMLResponse?
     private var completed = false
     private var challengePollCount = 0
-    private let maxChallengePollCount = 12
+    private let maxChallengePollCount = 8
     private let challengePollIntervalNanoseconds: UInt64 = 600_000_000
     private var debugOverlayConstraints: [NSLayoutConstraint] = []
     private var hiddenHostConstraints: [NSLayoutConstraint] = []
@@ -726,7 +726,8 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         arguments: [String: Any],
         timeoutInterval: TimeInterval,
         actionName: String,
-        reusesLoadedPage: Bool = true
+        reusesLoadedPage: Bool = true,
+        reusesSameOriginPage: Bool = false
     ) async throws -> [String: Any] {
         // 要读页面数据（比如编辑前读原文）时必须重新加载，复用的页面里是旧数据。
         AppLog.info(.webView, "自动化准备页面 action=\(actionName), path=\(pageURL.path)")
@@ -734,7 +735,8 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             ? try await loadAutomationPageIfNeeded(
                 pageURL: pageURL,
                 timeoutInterval: timeoutInterval,
-                actionName: actionName
+                actionName: actionName,
+                reusesSameOriginPage: reusesSameOriginPage
             )
             : try await loadAutomationPage(pageURL: pageURL, timeoutInterval: timeoutInterval)
         if let challenge = ChallengeDetector().detect(response: response) {
@@ -785,21 +787,33 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private func loadAutomationPageIfNeeded(
         pageURL: URL,
         timeoutInterval: TimeInterval,
-        actionName: String
+        actionName: String,
+        reusesSameOriginPage: Bool = false
     ) async throws -> HTMLResponse {
-        if let cachedResponse = reusableAutomationPageResponse(for: pageURL, actionName: actionName) {
+        if let cachedResponse = reusableAutomationPageResponse(
+            for: pageURL,
+            actionName: actionName,
+            reusesSameOriginPage: reusesSameOriginPage
+        ) {
             return cachedResponse
         }
         AppLog.info(.webView, "动作页缓存未命中，重新加载: action=\(actionName), url=\(pageURL.absoluteString)")
         return try await loadAutomationPage(pageURL: pageURL, timeoutInterval: timeoutInterval)
     }
 
-    private func reusableAutomationPageResponse(for pageURL: URL, actionName: String) -> HTMLResponse? {
+    private func reusableAutomationPageResponse(
+        for pageURL: URL,
+        actionName: String,
+        reusesSameOriginPage: Bool
+    ) -> HTMLResponse? {
         guard let response = lastCompletedResponse else {
             AppLog.info(.webView, "动作页缓存未命中: action=\(actionName), reason=noCompletedPage")
             return nil
         }
-        guard Self.isSameAutomationPage(response.finalURL, pageURL) else {
+        let isMatchingURL = reusesSameOriginPage
+            ? Self.isSameOriginPage(response.finalURL, pageURL)
+            : Self.isSameAutomationPage(response.finalURL, pageURL)
+        guard isMatchingURL else {
             AppLog.info(.webView, "动作页缓存未命中: action=\(actionName), reason=urlMismatch, cached=\(response.finalURL.absoluteString), target=\(pageURL.absoluteString)")
             return nil
         }
@@ -813,6 +827,12 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         }
         AppLog.info(.webView, "动作页缓存命中，跳过重新加载: action=\(actionName), url=\(pageURL.absoluteString), htmlLength=\(response.html.count)")
         return response
+    }
+
+    private static func isSameOriginPage(_ lhs: URL, _ rhs: URL) -> Bool {
+        lhs.scheme?.lowercased() == rhs.scheme?.lowercased()
+            && lhs.host?.lowercased() == rhs.host?.lowercased()
+            && lhs.port == rhs.port
     }
 
     private func makeAutomationPageRequest(pageURL: URL, timeoutInterval: TimeInterval) -> URLRequest {
@@ -954,6 +974,12 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             continuation.resume(returning: response)
         case .failure(let error):
             AppLog.error(.webView, "抓取失败收敛 id=\(loadLogID), phase=\(loadPhase), domain=\((error as NSError).domain), code=\((error as NSError).code), elapsedMs=\(AppLog.elapsedMilliseconds(since: loadStartedAt)), error=\(error.localizedDescription)")
+            if let initialURL {
+                NetworkDiagnosticRecorder.shared.appendStep(
+                    url: initialURL,
+                    detail: "HiddenWebView 底层失败 phase=\(loadPhase), status=\(statusCode), err=\(NetworkDiagnosticRecorder.errorDescription(error))"
+                )
+            }
             continuation.resume(throwing: error)
         }
     }

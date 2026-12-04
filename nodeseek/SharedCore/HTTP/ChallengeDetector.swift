@@ -26,7 +26,7 @@ nonisolated struct ChallengeDetector: Sendable {
             return .cloudflare(response.finalURL)
         }
 
-        if response.statusCode == 403 || response.statusCode == 503 {
+        if response.statusCode == 403 || response.statusCode == 429 || response.statusCode == 503 || (520...530).contains(response.statusCode) {
             return .blocked(response.finalURL)
         }
 

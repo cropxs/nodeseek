@@ -283,7 +283,12 @@ final class NotificationViewController: UIViewController {
                 finishLoading(tab: tab, token: token)
             } catch {
                 guard !Task.isCancelled, !UserFacingError.isCancellation(error) else { return }
-                showError(UserFacingError.message(for: error, fallback: "通知加载失败，请稍后刷新。"), tab: tab, token: token)
+                let message = UserFacingError.detailedMessage(
+                    for: error,
+                    fallback: "通知加载失败，请稍后刷新。",
+                    matchingPathContains: "/api/notification/"
+                )
+                showError(message, tab: tab, token: token)
             }
         }
     }
@@ -308,8 +313,11 @@ final class NotificationViewController: UIViewController {
             if loggedIn {
                 displayMode = .error
                 errorView.messageLabel.text = message
+                let hasDiagnostic = NodeSeekDebugConfig.enableNetworkDiagnostics && message.contains("【网络调试诊断】")
+                errorView.setCopyDiagnosticText(hasDiagnostic ? message : nil)
             } else {
                 displayMode = .loginRequired
+                errorView.setCopyDiagnosticText(nil)
             }
             applyDisplayState()
         }

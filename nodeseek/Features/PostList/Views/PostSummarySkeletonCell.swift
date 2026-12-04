@@ -63,23 +63,27 @@ final class PostSummarySkeletonCell: UITableViewCell {
         backgroundColor = .clear
         separatorInset = .zero
 
-        let spacer = UIView()
-        let metaStack = UIStackView(arrangedSubviews: [avatarPlaceholder, metaPlaceholder1, spacer, metaPlaceholder2])
+        let titleRowSpacer = UIView()
+        let titleRow = UIStackView(arrangedSubviews: [titlePlaceholder, titleRowSpacer, boardPlaceholder])
+        titleRow.axis = .horizontal
+        titleRow.spacing = 8
+        titleRow.alignment = .center
+
+        let metaSpacer = UIView()
+        let metaStack = UIStackView(arrangedSubviews: [avatarPlaceholder, metaPlaceholder1, metaSpacer, metaPlaceholder2])
         metaStack.axis = .horizontal
         metaStack.spacing = 6
         metaStack.alignment = .center
 
-        let textStack = UIStackView(arrangedSubviews: [titlePlaceholder, metaStack])
+        let textStack = UIStackView(arrangedSubviews: [titleRow, metaStack])
         textStack.axis = .vertical
         textStack.spacing = Layout.verticalSpacing
         textStack.alignment = .fill
         textStack.translatesAutoresizingMaskIntoConstraints = false
 
-        boardPlaceholder.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(boardPlaceholder)
         contentView.addSubview(textStack)
 
-        boardPlaceholder.layer.cornerRadius = 4
+        boardPlaceholder.layer.cornerRadius = 5
         avatarPlaceholder.layer.cornerRadius = 4
         titlePlaceholder.layer.cornerRadius = 5
         metaPlaceholder1.layer.cornerRadius = 4
@@ -96,12 +100,10 @@ final class PostSummarySkeletonCell: UITableViewCell {
         minHeightConstraint.priority = .defaultHigh
         NSLayoutConstraint.activate([
             minHeightConstraint,
-            boardPlaceholder.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: inset.left - 2),
-            boardPlaceholder.centerYAnchor.constraint(equalTo: titlePlaceholder.centerYAnchor),
-            boardPlaceholder.widthAnchor.constraint(equalToConstant: Layout.boardWidth),
-            boardPlaceholder.heightAnchor.constraint(equalToConstant: Layout.boardHeight),
+            boardPlaceholder.widthAnchor.constraint(equalToConstant: 40),
+            boardPlaceholder.heightAnchor.constraint(equalToConstant: 22),
 
-            textStack.leadingAnchor.constraint(equalTo: boardPlaceholder.trailingAnchor, constant: 8),
+            textStack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: inset.left),
             textStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -inset.right),
             textStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: inset.top),
             textStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -inset.bottom),
@@ -110,6 +112,7 @@ final class PostSummarySkeletonCell: UITableViewCell {
             avatarPlaceholder.heightAnchor.constraint(equalToConstant: Layout.miniAvatarSize),
 
             titlePlaceholder.heightAnchor.constraint(equalToConstant: Layout.titleHeight),
+            titlePlaceholder.widthAnchor.constraint(equalTo: textStack.widthAnchor, multiplier: 0.72),
             metaPlaceholder1.heightAnchor.constraint(equalToConstant: Layout.metaHeight),
             metaPlaceholder1.widthAnchor.constraint(equalTo: textStack.widthAnchor, multiplier: 0.34),
             metaPlaceholder2.heightAnchor.constraint(equalToConstant: Layout.metaHeight),

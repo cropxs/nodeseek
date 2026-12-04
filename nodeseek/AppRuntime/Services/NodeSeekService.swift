@@ -157,13 +157,26 @@ struct NodeSeekService: Sendable {
         let response = try await htmlClient.get(targetURL)
         AppLog.info(.service, "详情抓取返回 postID=\(postID), page=\(page), status=\(response.statusCode), htmlLength=\(response.html.utf8.count), finalURL=\(response.finalURL.absoluteString)")
 
-        switch try await parseInBackground(response: response, parse: { [parser] response in
-            let detail = try parser.parsePostDetail(html: response.html, url: targetURL)
-            // 站点对游客隐藏部分帖子时只回 404 错误页，与已删除的帖子无法区分；游客先提示登录，登录后仍 404 再显示不存在。
-            let hiddenFromGuest = response.statusCode == 404 && detail.isRestricted
-                && (try? parser.parseAccount(html: response.html))?.isLoggedIn != true
-            return (detail: detail, hiddenFromGuest: hiddenFromGuest)
-        }) {
+        let parseResult: ParseOutcome<(detail: PostDetail, hiddenFromGuest: Bool)>
+        do {
+            parseResult = try await parseInBackground(response: response, parse: { [parser] response in
+                let detail = try parser.parsePostDetail(html: response.html, url: targetURL)
+                // 站点对游客隐藏部分帖子时只回 404 错误页，与已删除的帖子无法区分；游客先提示登录，登录后仍 404 再显示不存在。
+                let hiddenFromGuest = response.statusCode == 404 && detail.isRestricted
+                    && (try? parser.parseAccount(html: response.html))?.isLoggedIn != true
+                return (detail: detail, hiddenFromGuest: hiddenFromGuest)
+            })
+        } catch {
+            let previewTitle = Self.extractHTMLTitle(in: response.html) ?? "无title"
+            NetworkDiagnosticRecorder.shared.finishFailure(
+                url: targetURL,
+                module: "帖子详情",
+                summary: "HTML解析失败(status=\(response.statusCode), len=\(response.html.utf8.count), title=\(previewTitle)): \(error.localizedDescription)"
+            )
+            throw error
+        }
+
+        switch parseResult {
         case .challenge(let challenge):
             AppLog.warning(.service, "检测到详情 challenge: \(challenge.logDescription)")
             return .challenge(challenge)
@@ -176,6 +189,15 @@ struct NodeSeekService: Sendable {
             AppLog.info(.service, "详情解析完成，postID=\(detail.id), 评论数量: \(detail.comments.count)")
             return .value(detail)
         }
+    }
+
+    private static func extractHTMLTitle(in html: String) -> String? {
+        guard let startRange = html.range(of: "<title>", options: .caseInsensitive),
+              let endRange = html.range(of: "</title>", options: .caseInsensitive, range: startRange.upperBound..<html.endIndex) else {
+            return nil
+        }
+        return String(html[startRange.upperBound..<endRange.lowerBound])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func postListURL(page: Int, category: PostListCategoryItem, sortMode: PostListSortMode) -> URL {

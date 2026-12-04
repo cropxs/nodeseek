@@ -59,7 +59,7 @@ enum HTMLLoadingStrategyFactory {
             AppLog.info(.service, "HTML加载策略=httpWithWebViewFallback")
             return WebViewFallbackHTMLClient(
                 primaryClient: HTTPHTMLClient(),
-                fallbackClient: HiddenWebViewHTMLClient(),
+                fallbackClient: HiddenWebViewHTMLClient(defaultGetCachePolicy: .reloadIgnoringLocalCacheData),
                 cookieSession: NodeSeekCookieSession(),
                 routingState: .shared
             )
@@ -96,22 +96,52 @@ struct WebViewFallbackHTMLClient: HTMLClient {
 
     @MainActor
     func get(_ url: URL) async throws -> HTMLResponse {
+        let diagnostics = NetworkDiagnosticRecorder.shared
+        diagnostics.beginTrace(url: url, module: "HTML页面", method: "GET")
+
         if routingState.shouldPreferWebView() {
             AppLog.info(.service, "近期 HTTP 命中过 Cloudflare，直接走 WebView 加载 url=\(url.absoluteString)")
-            return try await loadViaWebViewWithInteractiveFallback(url: url, primaryResponse: nil)
+            diagnostics.appendStep(url: url, detail: "routingState=preferWebView, 跳过HTTP直连")
+            return try await loadViaWebViewWithInteractiveFallback(url: url, primaryResponse: nil, primaryError: nil)
         }
 
         await prepareCookiesForHTTPLoad(reason: "primary-before-get", url: url)
+        let cookieSummary = NetworkDiagnosticRecorder.cookieDiagnosticSummary(for: url)
+        diagnostics.appendStep(url: url, detail: "HTTP GET 开始 \(cookieSummary)")
         AppLog.info(.service, "HTTP优先加载开始 method=GET url=\(url.absoluteString)")
-        let primaryResponse = try await primaryClient.get(url)
-        let primaryChallenge = await detectChallenge(in: primaryResponse)
-        log(response: primaryResponse, phase: "primary", challenge: primaryChallenge)
 
-        guard shouldFallback(challenge: primaryChallenge) else {
-            return primaryResponse
+        let startedAt = Date()
+        do {
+            let primaryResponse = try await primaryClient.get(url)
+            let primaryChallenge = await detectChallenge(in: primaryResponse)
+            log(response: primaryResponse, phase: "primary", challenge: primaryChallenge)
+            diagnostics.appendStep(
+                url: url,
+                detail: Self.httpStepSummary(response: primaryResponse, challenge: primaryChallenge, elapsedMs: AppLog.elapsedMilliseconds(since: startedAt))
+            )
+
+            guard shouldFallback(challenge: primaryChallenge) else {
+                if (200..<300).contains(primaryResponse.statusCode) {
+                    diagnostics.finishSuccess(url: url, module: "HTML页面", summary: "HTTP status=\(primaryResponse.statusCode)")
+                } else {
+                    diagnostics.finishFailure(url: url, module: "HTML页面", summary: "HTTP status=\(primaryResponse.statusCode), challenge=\(primaryChallenge?.logDescription ?? "none")")
+                }
+                return primaryResponse
+            }
+
+            return try await fallbackAndRetryGet(url: url, primaryResponse: primaryResponse, primaryChallenge: primaryChallenge)
+        } catch {
+            if UserFacingError.isCancellation(error) {
+                throw error
+            }
+            let errorDetail = NetworkDiagnosticRecorder.errorDescription(error)
+            AppLog.warning(.service, "HTTP请求异常，准备回退 WebView url=\(url.absoluteString), error=\(errorDetail)")
+            diagnostics.appendStep(
+                url: url,
+                detail: "HTTP 异常 (\(AppLog.elapsedMilliseconds(since: startedAt))ms): \(errorDetail) -> 回退WebView"
+            )
+            return try await loadViaWebViewWithInteractiveFallback(url: url, primaryResponse: nil, primaryError: error)
         }
-
-        return try await fallbackAndRetryGet(url: url, primaryResponse: primaryResponse, primaryChallenge: primaryChallenge)
     }
 
     @MainActor
@@ -131,49 +161,91 @@ struct WebViewFallbackHTMLClient: HTMLClient {
         if let challenge = primaryChallenge {
             AppLog.warning(.service, "HTTP命中验证，准备 WebView fallback: \(challenge.logDescription)")
         }
-        return try await loadViaWebViewWithInteractiveFallback(url: url, primaryResponse: primaryResponse)
+        return try await loadViaWebViewWithInteractiveFallback(url: url, primaryResponse: primaryResponse, primaryError: nil)
     }
 
     private func loadViaWebViewWithInteractiveFallback(
         url: URL,
-        primaryResponse: HTMLResponse?
+        primaryResponse: HTMLResponse?,
+        primaryError: Error?
     ) async throws -> HTMLResponse {
+        let diagnostics = NetworkDiagnosticRecorder.shared
+        let webStartedAt = Date()
         let fallbackResponse: HTMLResponse
         do {
             fallbackResponse = try await fallbackClient.get(url)
         } catch {
+            if UserFacingError.isCancellation(error) {
+                throw error
+            }
+            let webError = NetworkDiagnosticRecorder.errorDescription(error)
+            diagnostics.appendStep(
+                url: url,
+                detail: "WebView fallback 失败 (\(AppLog.elapsedMilliseconds(since: webStartedAt))ms): \(webError)"
+            )
             if let primaryResponse {
                 AppLog.error(.service, "WebView fallback 失败，返回 HTTP 原始结果: \(error.localizedDescription)")
+                diagnostics.finishFailure(url: url, module: "HTML页面", summary: "WebView失败(\(webError)), 保留HTTP status=\(primaryResponse.statusCode)")
                 return primaryResponse
             }
+            diagnostics.finishFailure(
+                url: url,
+                module: "HTML页面",
+                summary: primaryError.map { "HTTP异常(\(NetworkDiagnosticRecorder.errorDescription($0))) + WebView失败(\(webError))" }
+                    ?? "WebView失败(\(webError))"
+            )
             throw error
         }
         let fallbackChallenge = await detectChallenge(in: fallbackResponse)
         log(response: fallbackResponse, phase: "webview-fallback", challenge: fallbackChallenge)
+        diagnostics.appendStep(
+            url: url,
+            detail: "WebView 返回 status=\(fallbackResponse.statusCode), len=\(fallbackResponse.html.utf8.count), challenge=\(fallbackChallenge?.logDescription ?? "none"), \(AppLog.elapsedMilliseconds(since: webStartedAt))ms"
+        )
         await prepareCookiesForHTTPLoad(reason: "after-webview-fallback", url: url)
 
         if fallbackChallenge == nil {
             routingState.markPrimaryHitCloudflare()
+            diagnostics.finishSuccess(url: url, module: "HTML页面", summary: "WebView status=\(fallbackResponse.statusCode)")
             return fallbackResponse
         }
 
         if shouldFallback(challenge: fallbackChallenge) {
+            diagnostics.appendStep(url: url, detail: "触发前台安全验证页 solveIfNeeded")
             let solved = await challengeSolver(url)
+            diagnostics.appendStep(url: url, detail: "前台安全验证结果 solved=\(solved)")
             if solved {
                 await prepareCookiesForHTTPLoad(reason: "after-interactive-cf", url: url)
-                if let retried = try? await fallbackClient.get(url) {
+                do {
+                    let retried = try await fallbackClient.get(url)
                     let retriedChallenge = await detectChallenge(in: retried)
                     log(response: retried, phase: "webview-after-interactive-cf", challenge: retriedChallenge)
                     await prepareCookiesForHTTPLoad(reason: "after-interactive-cf-retry", url: url)
-                    if retriedChallenge == nil {
+                    if let retriedChallenge {
+                        diagnostics.finishFailure(url: url, module: "HTML页面", summary: "交互验证后仍命中 \(retriedChallenge.logDescription)")
+                    } else {
                         routingState.markPrimaryHitCloudflare()
+                        diagnostics.finishSuccess(url: url, module: "HTML页面", summary: "交互验证后WebView成功 status=\(retried.statusCode)")
                     }
                     return retried
+                } catch {
+                    diagnostics.appendStep(url: url, detail: "交互验证后重试失败: \(NetworkDiagnosticRecorder.errorDescription(error))")
                 }
             }
         }
 
+        diagnostics.finishFailure(
+            url: url,
+            module: "HTML页面",
+            summary: "WebView 仍受限 status=\(fallbackResponse.statusCode), challenge=\(fallbackChallenge?.logDescription ?? "none")"
+        )
         return fallbackResponse
+    }
+
+    private static func httpStepSummary(response: HTMLResponse, challenge: ChallengeKind?, elapsedMs: Int) -> String {
+        let cfRay = response.headers.first { $0.key.caseInsensitiveCompare("cf-ray") == .orderedSame }?.value
+        let cfPart = cfRay.map { ", cf-ray=\($0)" } ?? ""
+        return "HTTP status=\(response.statusCode), len=\(response.html.utf8.count), challenge=\(challenge?.logDescription ?? "none")\(cfPart), \(elapsedMs)ms"
     }
 
     private func shouldFallback(challenge: ChallengeKind?) -> Bool {

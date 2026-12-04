@@ -135,7 +135,12 @@ class PostDetailInteractor: PostDetailInteractorInput {
                         presenter?.didCancelLoadPostDetail()
                     } else {
                         AppLog.error(.postDetail, "帖子详情加载失败，postID=\(post.id): \(error.localizedDescription)")
-                        presenter?.didFailLoadPostDetail(error: UserFacingError.message(for: error, fallback: "帖子加载失败，请稍后刷新。"))
+                        let message = UserFacingError.detailedMessage(
+                            for: error,
+                            fallback: "帖子加载失败，请稍后刷新。",
+                            matchingPathContains: "post-\(post.id)"
+                        )
+                        presenter?.didFailLoadPostDetail(error: message)
                     }
                 }
             }
@@ -453,7 +458,11 @@ class PostDetailInteractor: PostDetailInteractorInput {
                 }
                 return nil
             }
-            throw MessageError(message: message)
+            let detailed = NetworkDiagnosticRecorder.shared.appendDiagnosticIfEnabled(
+                to: message,
+                matchingPathContains: "post-\(postID)"
+            )
+            throw MessageError(message: detailed)
         }
     }
 

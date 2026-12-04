@@ -12,8 +12,21 @@ import Foundation
 /// 复用隐藏 WebView（或触发一次前台安全验证）完成同源请求。
 @MainActor
 enum WebViewAPIRequestExecutor {
+    struct RequestError: LocalizedError {
+        let reason: String
+        let detail: String
+        let path: String
+
+        var errorDescription: String? {
+            if detail.isEmpty {
+                return "WebView 接口请求失败 (\(reason))"
+            }
+            return "WebView 接口请求失败 (\(reason): \(detail))"
+        }
+    }
+
     static func needsWebViewFallback(data: Data, response: HTTPURLResponse) -> Bool {
-        if response.statusCode == 403 || response.statusCode == 503 {
+        if response.statusCode == 403 || response.statusCode == 429 || response.statusCode == 503 || (520...530).contains(response.statusCode) {
             return true
         }
         let headers = response.allHeaderFields.reduce(into: [String: String]()) { result, item in
@@ -41,12 +54,24 @@ enum WebViewAPIRequestExecutor {
 
         let initial = try await runFetchInWebView(request: request, url: url, timeoutInterval: timeoutInterval)
         if shouldAttemptInteractiveChallenge(statusCode: initial.statusCode, data: initial.data) {
+            NetworkDiagnosticRecorder.shared.appendStep(
+                url: url,
+                method: request.httpMethod ?? "GET",
+                detail: "WebView fetch 命中验证 status=\(initial.statusCode), 触发交互式 CF"
+            )
             let solved = await CloudflareChallengeCoordinator.shared.solveIfNeeded(for: NodeSeekSite.baseURL)
+            NetworkDiagnosticRecorder.shared.appendStep(
+                url: url,
+                method: request.httpMethod ?? "GET",
+                detail: "交互式 CF 验证结果 solved=\(solved)"
+            )
             if solved {
                 let retried = try await runFetchInWebView(request: request, url: url, timeoutInterval: timeoutInterval)
+                await NodeSeekCookieSession().captureWebViewSession()
                 return (retried.statusCode, retried.data)
             }
         }
+        await NodeSeekCookieSession().captureWebViewSession()
         return (initial.statusCode, initial.data)
     }
 
@@ -56,8 +81,9 @@ enum WebViewAPIRequestExecutor {
         timeoutInterval: TimeInterval
     ) async throws -> (statusCode: Int, data: Data) {
         let method = (request.httpMethod ?? "GET").uppercased()
+        let hasBody = request.httpBody != nil
         var headers: [String: String] = [:]
-        if let contentType = request.value(forHTTPHeaderField: "Content-Type") {
+        if hasBody, let contentType = request.value(forHTTPHeaderField: "Content-Type") {
             headers["Content-Type"] = contentType
         }
         if let accept = request.value(forHTTPHeaderField: "Accept") {
@@ -69,9 +95,10 @@ enum WebViewAPIRequestExecutor {
             "method": method,
             "headers": headers,
             "body": bodyString,
-            "hasBody": request.httpBody != nil
+            "hasBody": hasBody
         ]
 
+        let startedAt = Date()
         let result = try await withHiddenWebViewPageActionLoader(
             logMessage: "API 请求回退 WebView fetch: \(method) \(url.path)"
         ) { loader in
@@ -80,21 +107,40 @@ enum WebViewAPIRequestExecutor {
                 source: fetchScriptSource,
                 arguments: arguments,
                 timeoutInterval: timeoutInterval,
-                actionName: "API请求(\(url.path))"
+                actionName: "API请求(\(url.path))",
+                reusesSameOriginPage: true
             )
         }
+        let elapsedMs = AppLog.elapsedMilliseconds(since: startedAt)
 
         if result["reason"] as? String == "challenge" {
             let statusCode = (result["statusCode"] as? NSNumber)?.intValue ?? 403
             let message = (result["message"] as? String) ?? ""
+            NetworkDiagnosticRecorder.shared.appendStep(
+                url: url,
+                method: method,
+                detail: "WebView fetch 宿主页命中挑战 status=\(statusCode), \(elapsedMs)ms"
+            )
             return (statusCode, Data(message.utf8))
         }
 
         let statusCode = (result["statusCode"] as? NSNumber)?.intValue ?? 0
         let body = result["body"] as? String ?? ""
         guard statusCode > 0 else {
-            throw URLError(.badServerResponse)
+            let reason = result["reason"] as? String ?? "unknown"
+            let message = result["message"] as? String ?? ""
+            NetworkDiagnosticRecorder.shared.appendStep(
+                url: url,
+                method: method,
+                detail: "WebView fetch 异常 reason=\(reason), msg=\(message), \(elapsedMs)ms"
+            )
+            throw RequestError(reason: reason, detail: message, path: url.path)
         }
+        NetworkDiagnosticRecorder.shared.appendStep(
+            url: url,
+            method: method,
+            detail: "WebView fetch status=\(statusCode), bytes=\(body.utf8.count), \(elapsedMs)ms"
+        )
         return (statusCode, Data(body.utf8))
     }
 

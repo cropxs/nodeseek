@@ -38,4 +38,23 @@ nonisolated enum UserFacingError {
         }
         return fallback
     }
+
+    static func detailedMessage(
+        for error: Error,
+        fallback: String,
+        matchingPathContains pathFragment: String? = nil
+    ) -> String {
+        let base = message(for: error, fallback: fallback)
+        guard NodeSeekDebugConfig.enableNetworkDiagnostics else {
+            return base
+        }
+        let errorCodeInfo: String
+        let nsError = error as NSError
+        errorCodeInfo = "(\(nsError.domain): \(nsError.code) - \(error.localizedDescription))"
+        let baseWithError = base == error.localizedDescription ? base : "\(base)\n详情: \(errorCodeInfo)"
+        return NetworkDiagnosticRecorder.shared.appendDiagnosticIfEnabled(
+            to: baseWithError,
+            matchingPathContains: pathFragment
+        )
+    }
 }

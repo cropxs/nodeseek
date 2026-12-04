@@ -956,6 +956,42 @@ struct SettingsViewControllerTests {
         }
     }
 
+    @Test func togglingNetworkDiagnosticsSwitchUpdatesRuntimeConfigAndAppendsReport() async throws {
+        let previous = NodeSeekDebugConfig.enableNetworkDiagnostics
+        NodeSeekDebugConfig.enableNetworkDiagnostics = false
+        NetworkDiagnosticRecorder.shared.clear()
+        defer {
+            NodeSeekDebugConfig.enableNetworkDiagnostics = previous
+            NetworkDiagnosticRecorder.shared.clear()
+        }
+
+        let viewController = SettingsDebugViewController()
+        viewController.loadViewIfNeeded()
+
+        let cell = try #require(viewController.tableView.dataSource?.tableView(
+            viewController.tableView,
+            cellForRowAt: IndexPath(row: 0, section: 1)
+        ))
+        let toggle = try #require(cell.accessoryView as? UISwitch)
+        toggle.isOn = true
+        toggle.sendActions(for: .valueChanged)
+
+        #expect(NodeSeekDebugConfig.enableNetworkDiagnostics == true)
+
+        let url = URL(string: "https://www.nodeseek.com/post-123-1")!
+        NetworkDiagnosticRecorder.shared.beginTrace(url: url, module: "HTML页面", method: "GET")
+        NetworkDiagnosticRecorder.shared.appendStep(url: url, detail: "HTTP 异常: timedOut")
+        NetworkDiagnosticRecorder.shared.finishFailure(url: url, module: "HTML页面", summary: "超时")
+
+        let message = UserFacingError.detailedMessage(
+            for: URLError(.badServerResponse),
+            fallback: "帖子加载失败，请稍后刷新。",
+            matchingPathContains: "post-123"
+        )
+        #expect(message.contains("【网络调试诊断】"))
+        #expect(message.contains("HTTP 异常: timedOut"))
+    }
+
     @Test func nodeImageCellShowsCancelAuthorizationWhenAPIKeyExists() throws {
         let nodeImageAPIKeyStore = FakeNodeImageAPIKeyStore()
         nodeImageAPIKeyStore.save(apiKey: "nodeimage-key")

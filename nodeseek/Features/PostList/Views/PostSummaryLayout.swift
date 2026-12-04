@@ -78,7 +78,7 @@ struct PostSummaryLayout: @unchecked Sendable {
         let style = context.homeStyle
         let titleFont = style.titleFont(pointOffset: context.pointOffset)
         let metadataFont = style.metadataFont(pointOffset: context.pointOffset)
-        let boardFont = PostSummaryText.boardFont(for: metadataFont)
+        let boardFont = PostSummaryText.boardFont(for: titleFont)
         let boardText = PostSummaryText.boardNameText(for: item.post)
 
         var title = NSAttributedString()
@@ -111,29 +111,27 @@ struct PostSummaryLayout: @unchecked Sendable {
             bottom: style.density.verticalInset,
             right: 16
         )
+        let textX = inset.left
+        let availableWidth = max(0, context.width - textX - inset.right)
+
         let boardFrame: CGRect?
-        let textX: CGFloat
-        if boardText != nil {
-            let boardWidth = style.density.boardColumnWidth
-            let boardHeight = pixelCeil(boardFont.lineHeight, scale: context.displayScale)
-            let baselineOffset = pixelRound(max(0, titleFont.ascender - boardFont.ascender), scale: context.displayScale)
-            boardFrame = CGRect(
-                x: inset.left - 2,
-                y: inset.top + baselineOffset,
-                width: boardWidth,
-                height: boardHeight
-            )
-            textX = inset.left - 2 + boardWidth + style.density.boardTrailingSpacing
+        let titleWidth: CGFloat
+        if let boardText {
+            let measured = (boardText as NSString).size(withAttributes: [.font: boardFont])
+            let boardWidth = min(availableWidth * 0.4, pixelCeil(measured.width + 12, scale: context.displayScale))
+            let boardHeight = pixelCeil(boardFont.lineHeight + 4, scale: context.displayScale)
+            let boardX = textX + availableWidth - boardWidth
+            let boardY = max(2, inset.top + pixelRound((titleFont.lineHeight - boardHeight) / 2, scale: context.displayScale))
+            boardFrame = CGRect(x: boardX, y: boardY, width: boardWidth, height: boardHeight)
+            titleWidth = max(0, boardX - 8 - textX)
         } else {
             boardFrame = nil
-            textX = inset.left
+            titleWidth = availableWidth
         }
-
-        let textWidth = max(0, context.width - textX - inset.right)
 
         let rawTitleHeight = pixelCeil(
             measurable(title).boundingRect(
-                with: CGSize(width: textWidth, height: CGFloat.greatestFiniteMagnitude),
+                with: CGSize(width: titleWidth, height: CGFloat.greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading],
                 context: nil
             ).height,
@@ -150,13 +148,13 @@ struct PostSummaryLayout: @unchecked Sendable {
             titleHeight = rawTitleHeight
         }
 
-        // 右侧统计（浏览/回复，不换行）与左侧作者/时间同一行。
+        // 右侧统计（浏览/回复，不换行）与左侧作者/时间同一行，且右边缘与上方板块框右对齐。
         let statsBounding = measurable(stats).boundingRect(
             with: CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             context: nil
         )
-        let statsWidth = min(textWidth, pixelCeil(statsBounding.width, scale: context.displayScale))
+        let statsWidth = min(availableWidth, pixelCeil(statsBounding.width, scale: context.displayScale))
         let statsHeight = pixelCeil(statsBounding.height, scale: context.displayScale)
         let metadataHeight = pixelCeil(
             measurable(metadata).boundingRect(
@@ -171,8 +169,8 @@ struct PostSummaryLayout: @unchecked Sendable {
         let miniAvatarSize = style.density.miniAvatarSize
         let metaRowHeight = max(hasAvatar ? miniAvatarSize : 0, max(metadataHeight, statsHeight))
 
-        let titleFrame = CGRect(x: textX, y: inset.top, width: textWidth, height: titleHeight)
-        let metaRowTop = titleFrame.maxY + style.density.verticalSpacing
+        let titleFrame = CGRect(x: textX, y: inset.top, width: titleWidth, height: titleHeight)
+        let metaRowTop = max(titleFrame.maxY, boardFrame?.maxY ?? 0) + style.density.verticalSpacing
 
         let avatarFrame: CGRect?
         let authorX: CGFloat
@@ -186,7 +184,7 @@ struct PostSummaryLayout: @unchecked Sendable {
         }
 
         let statsFrame = CGRect(
-            x: textX + textWidth - statsWidth,
+            x: textX + availableWidth - statsWidth,
             y: metaRowTop + pixelRound((metaRowHeight - statsHeight) / 2, scale: context.displayScale),
             width: statsWidth,
             height: statsHeight
@@ -199,7 +197,7 @@ struct PostSummaryLayout: @unchecked Sendable {
             width: metadataWidth,
             height: metadataHeight
         )
-        let contentBottom = max(boardFrame?.maxY ?? 0, metaRowTop + metaRowHeight)
+        let contentBottom = metaRowTop + metaRowHeight
 
         return PostSummaryLayout(
             item: item,

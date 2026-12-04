@@ -132,8 +132,8 @@ enum PostSummaryText {
         return raw
     }
 
-    static func boardFont(for metadataFont: UIFont) -> UIFont {
-        UIFont.systemFont(ofSize: max(11, metadataFont.pointSize), weight: .medium)
+    static func boardFont(for titleFont: UIFont) -> UIFont {
+        UIFont.systemFont(ofSize: titleFont.pointSize, weight: .regular)
     }
 
     static func titleAttributedText(

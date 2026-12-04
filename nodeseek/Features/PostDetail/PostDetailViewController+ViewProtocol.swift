@@ -66,6 +66,11 @@ extension PostDetailViewController: PostDetailViewProtocol {
         pendingPageJumpScroll = false
         hideLoadingSkeleton()
         let alert = UIAlertController(title: "错误", message: message, preferredStyle: .alert)
+        if NodeSeekDebugConfig.enableNetworkDiagnostics {
+            alert.addAction(UIAlertAction(title: "复制诊断", style: .default) { _ in
+                UIPasteboard.general.string = message
+            })
+        }
         alert.addAction(UIAlertAction(title: "确定", style: .default))
         present(alert, animated: true)
     }

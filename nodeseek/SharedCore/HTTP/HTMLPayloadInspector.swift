@@ -30,8 +30,12 @@ nonisolated enum HTMLPayloadInspector {
             || normalized.contains("window._cf_chl_opt")
             || normalized.contains("/cdn-cgi/challenge-platform/")
             || normalized.contains("challenge-platform")
+            || normalized.contains("cf-turnstile")
             || normalized.contains("cf_chl")
+            || normalized.contains("checking your browser")
+            || normalized.contains("verify you are human")
             || normalized.contains("enable javascript and cookies to continue")
+            || normalized.contains("attention required! | cloudflare")
     }
 
     private static func normalizedPrefix(from data: Data) -> String? {

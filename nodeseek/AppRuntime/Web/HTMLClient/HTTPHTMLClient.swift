@@ -17,7 +17,11 @@ struct HTTPHTMLClient: HTMLClient {
 
     @MainActor
     func get(_ url: URL) async throws -> HTMLResponse {
-        var request = URLRequest(url: url)
+        var request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: 12
+        )
         request.httpMethod = "GET"
         applyDefaultHeaders(to: &request)
         return try await perform(request)

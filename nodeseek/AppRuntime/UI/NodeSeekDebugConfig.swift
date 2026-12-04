@@ -9,11 +9,14 @@ import UIKit
 
 struct NodeSeekDebugConfig {
     nonisolated private static let fileLoggingStorageKey = "nodeSeekDebug.fileLoggingEnabled"
+    nonisolated private static let networkDiagnosticsStorageKey = "nodeSeekDebug.networkDiagnosticsEnabled"
     private nonisolated static let storage = NodeSeekDebugConfigStorage(
         fileLoggingEnabled: false,
+        networkDiagnosticsEnabled: false,
         avatarImageLoggingEnabled: false,
         userDefaults: .standard,
-        fileLoggingStorageKey: fileLoggingStorageKey
+        fileLoggingStorageKey: fileLoggingStorageKey,
+        networkDiagnosticsStorageKey: networkDiagnosticsStorageKey
     )
 
     #if DEBUG
@@ -30,6 +33,10 @@ struct NodeSeekDebugConfig {
         get { storage.fileLoggingEnabled }
         set { storage.fileLoggingEnabled = newValue }
     }
+    nonisolated static var enableNetworkDiagnostics: Bool {
+        get { storage.networkDiagnosticsEnabled }
+        set { storage.networkDiagnosticsEnabled = newValue }
+    }
     nonisolated static var enableAvatarImageLogs: Bool {
         get { storage.avatarImageLoggingEnabled }
         set { storage.avatarImageLoggingEnabled = newValue }
@@ -38,6 +45,7 @@ struct NodeSeekDebugConfig {
     #if DEBUG
     nonisolated static func resetRuntimeLoggingForTesting() {
         storage.fileLoggingEnabled = false
+        storage.networkDiagnosticsEnabled = false
         storage.avatarImageLoggingEnabled = false
     }
 
@@ -55,22 +63,32 @@ private final class NodeSeekDebugConfigStorage: @unchecked Sendable {
     private let lock = NSLock()
     nonisolated(unsafe) private let userDefaults: UserDefaults
     private let fileLoggingStorageKey: String
+    private let networkDiagnosticsStorageKey: String
     // 只允许通过下方属性访问，NSLock 负责同步测试和后台日志线程。
     nonisolated(unsafe) private var _fileLoggingEnabled: Bool
+    nonisolated(unsafe) private var _networkDiagnosticsEnabled: Bool
     nonisolated(unsafe) private var _avatarImageLoggingEnabled: Bool
 
     init(
         fileLoggingEnabled: Bool,
+        networkDiagnosticsEnabled: Bool,
         avatarImageLoggingEnabled: Bool,
         userDefaults: UserDefaults,
-        fileLoggingStorageKey: String
+        fileLoggingStorageKey: String,
+        networkDiagnosticsStorageKey: String
     ) {
         self.userDefaults = userDefaults
         self.fileLoggingStorageKey = fileLoggingStorageKey
+        self.networkDiagnosticsStorageKey = networkDiagnosticsStorageKey
         _fileLoggingEnabled = Self.boolValue(
             in: userDefaults,
             key: fileLoggingStorageKey,
             defaultValue: fileLoggingEnabled
+        )
+        _networkDiagnosticsEnabled = Self.boolValue(
+            in: userDefaults,
+            key: networkDiagnosticsStorageKey,
+            defaultValue: networkDiagnosticsEnabled
         )
         _avatarImageLoggingEnabled = avatarImageLoggingEnabled
     }
@@ -83,6 +101,18 @@ private final class NodeSeekDebugConfigStorage: @unchecked Sendable {
             withLock {
                 _fileLoggingEnabled = newValue
                 userDefaults.set(newValue, forKey: fileLoggingStorageKey)
+            }
+        }
+    }
+
+    nonisolated var networkDiagnosticsEnabled: Bool {
+        get {
+            withLock { _networkDiagnosticsEnabled }
+        }
+        set {
+            withLock {
+                _networkDiagnosticsEnabled = newValue
+                userDefaults.set(newValue, forKey: networkDiagnosticsStorageKey)
             }
         }
     }
