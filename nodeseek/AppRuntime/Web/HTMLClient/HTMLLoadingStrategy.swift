@@ -211,6 +211,7 @@ struct WebViewFallbackHTMLClient: HTMLClient {
         }
 
         if shouldFallback(challenge: fallbackChallenge) {
+            await cookieSession?.clearTransientChallengeCookies()
             diagnostics.appendStep(url: url, detail: "触发前台安全验证页 solveIfNeeded")
             let solved = await challengeSolver(url)
             diagnostics.appendStep(url: url, detail: "前台安全验证结果 solved=\(solved)")
@@ -222,6 +223,7 @@ struct WebViewFallbackHTMLClient: HTMLClient {
                     log(response: retried, phase: "webview-after-interactive-cf", challenge: retriedChallenge)
                     await prepareCookiesForHTTPLoad(reason: "after-interactive-cf-retry", url: url)
                     if let retriedChallenge {
+                        routingState.reset()
                         diagnostics.finishFailure(url: url, module: "HTML页面", summary: "交互验证后仍命中 \(retriedChallenge.logDescription)")
                     } else {
                         routingState.markPrimaryHitCloudflare()
@@ -229,11 +231,14 @@ struct WebViewFallbackHTMLClient: HTMLClient {
                     }
                     return retried
                 } catch {
+                    routingState.reset()
                     diagnostics.appendStep(url: url, detail: "交互验证后重试失败: \(NetworkDiagnosticRecorder.errorDescription(error))")
                 }
             }
         }
 
+        routingState.reset()
+        await cookieSession?.clearTransientChallengeCookies()
         diagnostics.finishFailure(
             url: url,
             module: "HTML页面",

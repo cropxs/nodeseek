@@ -66,6 +66,7 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
+        WebRequestFingerprint.configureSafariUserAgent(on: configuration)
         configuration.userContentController = NodeSeekWebThemeSupport.makeUserContentController()
         let webView = NoBounceWebView(frame: .zero, configuration: configuration)
         self.webView = webView

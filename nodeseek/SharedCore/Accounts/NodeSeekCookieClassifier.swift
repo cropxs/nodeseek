@@ -19,7 +19,13 @@ enum NodeSeekCookieClassifier {
         "cf_clearance",
         "__cf_bm",
         "_cfuvid",
-        "__cflb"
+        "__cflb",
+        "fog"
+    ]
+
+    private nonisolated static let transientChallengeNames: Set<String> = [
+        "fog",
+        "__cf_bm"
     ]
 
     private nonisolated static let cloudflarePrefixes: [String] = [
@@ -57,6 +63,10 @@ enum NodeSeekCookieClassifier {
         guard isAllowedDomain(domain, allowedDomains: allowedDomains) else {
             return .external
         }
+        let lowercasedDomain = domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
+        if lowercasedDomain == "warning.nodeseek.com" {
+            return .cloudflare
+        }
         let lowercasedName = name.lowercased()
         if cloudflareExactNames.contains(lowercasedName)
             || cloudflarePrefixes.contains(where: { lowercasedName.hasPrefix($0) }) {
@@ -87,6 +97,24 @@ enum NodeSeekCookieClassifier {
         allowedDomains: [String] = NodeSeekSite.allowedCookieDomains
     ) -> Bool {
         classify(cookie, allowedDomains: allowedDomains) == .cloudflare
+    }
+
+    /// 区分短效风控/挑战态 Cookie（如 `fog`、`cf_chl_*`、`__cf_bm`、`warning.nodeseek.com` 下 Cookie），
+    /// 用于在命中“安全检查中...”后清理脏状态并触发干净重试，而不误删 `cf_clearance` 与登录态。
+    nonisolated static func isTransientChallenge(
+        _ cookie: HTTPCookie,
+        allowedDomains: [String] = NodeSeekSite.allowedCookieDomains
+    ) -> Bool {
+        guard isAllowedDomain(cookie.domain, allowedDomains: allowedDomains) else {
+            return false
+        }
+        let lowercasedDomain = cookie.domain.trimmingCharacters(in: CharacterSet(charactersIn: ".")).lowercased()
+        if lowercasedDomain == "warning.nodeseek.com" {
+            return true
+        }
+        let lowercasedName = cookie.name.lowercased()
+        return transientChallengeNames.contains(lowercasedName)
+            || cloudflarePrefixes.contains(where: { lowercasedName.hasPrefix($0) })
     }
 
     nonisolated static func accountSessionCookies(

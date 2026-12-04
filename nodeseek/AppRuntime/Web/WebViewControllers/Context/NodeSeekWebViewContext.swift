@@ -18,6 +18,7 @@ final class NodeSeekWebViewContext {
     ) {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        WebRequestFingerprint.configureSafariUserAgent(on: configuration)
         configuration.userContentController = NodeSeekWebThemeSupport.makeUserContentController(
             additionalScripts: additionalUserScripts
         )

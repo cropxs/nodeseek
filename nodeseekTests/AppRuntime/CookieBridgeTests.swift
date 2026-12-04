@@ -128,6 +128,49 @@ struct CookieBridgeTests {
         #expect(webStore.cookies.first(where: { $0.name == "cf_clearance" })?.value == "fresh-cf")
     }
 
+    @Test func clearTransientChallengeCookiesRemovesFogWithoutDroppingSessionOrClearance() async throws {
+        let sessionCookie = try makeCookie(name: "session", value: "s1", domain: ".nodeseek.com")
+        let clearanceCookie = try makeCookie(name: "cf_clearance", value: "cf1", domain: ".nodeseek.com")
+        let fogCookie = try makeCookie(name: "fog", value: "taint", domain: ".nodeseek.com")
+        let webStore = InMemoryWebCookieStore(cookies: [sessionCookie, clearanceCookie, fogCookie])
+        let urlStorage = try #require(URLSessionConfiguration.ephemeral.httpCookieStorage)
+        urlStorage.setCookie(sessionCookie)
+        urlStorage.setCookie(clearanceCookie)
+        urlStorage.setCookie(fogCookie)
+
+        let bridge = CookieBridge(webCookieStore: webStore, urlCookieStorage: urlStorage)
+        await bridge.clearTransientChallengeCookies()
+
+        #expect(webStore.cookies.map(\.name).sorted() == ["cf_clearance", "session"])
+        let remainingURLNames = (urlStorage.cookies ?? []).map(\.name).sorted()
+        #expect(remainingURLNames == ["cf_clearance", "session"])
+    }
+
+    @Test func syncWebViewCookiesDoesNotOverwriteNewerURLSessionCookie() async throws {
+        let olderWebCookie = try #require(HTTPCookie(properties: [
+            .domain: ".nodeseek.com",
+            .path: "/",
+            .name: "cf_clearance",
+            .value: "older",
+            .expires: Date(timeIntervalSinceNow: 100)
+        ]))
+        let newerURLCookie = try #require(HTTPCookie(properties: [
+            .domain: ".nodeseek.com",
+            .path: "/",
+            .name: "cf_clearance",
+            .value: "newer",
+            .expires: Date(timeIntervalSinceNow: 3600)
+        ]))
+        let webStore = InMemoryWebCookieStore(cookies: [olderWebCookie])
+        let urlStorage = try #require(URLSessionConfiguration.ephemeral.httpCookieStorage)
+        urlStorage.setCookie(newerURLCookie)
+
+        let bridge = CookieBridge(webCookieStore: webStore, urlCookieStorage: urlStorage)
+        await bridge.syncWebViewCookiesToURLSession()
+
+        #expect(urlStorage.cookies?.first(where: { $0.name == "cf_clearance" })?.value == "newer")
+    }
+
     private func makeCookie(name: String, value: String, domain: String) throws -> HTTPCookie {
         let cookie = HTTPCookie(properties: [
             .domain: domain,

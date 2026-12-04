@@ -41,4 +41,12 @@ struct HTMLPayloadInspectorTests {
         #expect(HTMLPayloadInspector.looksLikeHTMLDocument(pngHeader) == false)
         #expect(HTMLPayloadInspector.looksLikeHTMLDocument(svg) == false)
     }
+
+    @Test func detectsNodeSeekEdgeSecurityCheckChallengeMarkers() {
+        let edgeCheck = Data("<html><head><title>安全检查中...</title></head><body><script>window.__CF$cv$params={r:'test'}</script></body></html>".utf8)
+        let inAppBlocked = Data("<html><body>不支持iOS的应用内嵌浏览器</body></html>".utf8)
+
+        #expect(HTMLPayloadInspector.containsCloudflareChallenge(edgeCheck))
+        #expect(HTMLPayloadInspector.containsCloudflareChallenge(inAppBlocked))
+    }
 }

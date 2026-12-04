@@ -79,10 +79,24 @@ final class CookieBridge {
         let webCookies = await webCookieStore.allCookies()
         let validWebCookies = webCookies.filter { isAllowed($0) && !isExpired($0, now: now) }
 
-        for cookie in (urlCookieStorage.cookies ?? []) where isAllowed(cookie) && isExpired(cookie, now: now) {
-            urlCookieStorage.deleteCookie(cookie)
+        var existingURLByIdentity: [String: HTTPCookie] = [:]
+        for cookie in (urlCookieStorage.cookies ?? []) where isAllowed(cookie) {
+            if isExpired(cookie, now: now) {
+                urlCookieStorage.deleteCookie(cookie)
+            } else {
+                existingURLByIdentity[Self.cookieIdentity(cookie)] = cookie
+            }
         }
         for cookie in validWebCookies {
+            let identity = Self.cookieIdentity(cookie)
+            if let existing = existingURLByIdentity[identity] {
+                if Self.cookiesMatch(existing, cookie) {
+                    continue
+                }
+                if !Self.shouldPrefer(candidate: cookie, over: existing) {
+                    continue
+                }
+            }
             urlCookieStorage.setCookie(cookie)
         }
     }
@@ -93,7 +107,11 @@ final class CookieBridge {
         let existingWebCookies = await webCookieStore.allCookies()
         var existingByIdentity: [String: HTTPCookie] = [:]
         for cookie in existingWebCookies where isAllowed(cookie) {
-            existingByIdentity[Self.cookieIdentity(cookie)] = cookie
+            if isExpired(cookie, now: now) {
+                await webCookieStore.deleteCookie(cookie)
+            } else {
+                existingByIdentity[Self.cookieIdentity(cookie)] = cookie
+            }
         }
 
         let cookies = urlCookieStorage.cookies ?? []
@@ -103,13 +121,31 @@ final class CookieBridge {
                 if Self.cookiesMatch(existing, cookie) {
                     continue
                 }
-                // WebKit 侧已持有未过期的 Cloudflare Cookie 时，不让 URLSession 旧值反写覆盖。
+                // WebKit 侧已持有未过期的 Cloudflare Cookie 时，只有 URLSession 更新过（过期时间更晚）才允许写入。
                 if NodeSeekCookieClassifier.isCloudflare(existing, allowedDomains: allowedDomains),
-                   !isExpired(existing, now: now) {
+                   !isExpired(existing, now: now),
+                   !Self.isStrictlyNewer(cookie, than: existing) {
+                    continue
+                }
+                if !Self.shouldPrefer(candidate: cookie, over: existing) {
                     continue
                 }
             }
             await webCookieStore.setCookie(cookie)
+        }
+    }
+
+    /// 清理临时风控/挑战 Cookie（如 `fog`、`cf_chl_*`、`__cf_bm`、`warning.nodeseek.com`），保留登录态与长效 `cf_clearance`。
+    func clearTransientChallengeCookies() async {
+        let webCookieStore = resolvedWebCookieStore()
+        for cookie in (urlCookieStorage.cookies ?? [])
+        where NodeSeekCookieClassifier.isTransientChallenge(cookie, allowedDomains: allowedDomains) {
+            urlCookieStorage.deleteCookie(cookie)
+        }
+        let webCookies = await webCookieStore.allCookies()
+        for cookie in webCookies
+        where NodeSeekCookieClassifier.isTransientChallenge(cookie, allowedDomains: allowedDomains) {
+            await webCookieStore.deleteCookie(cookie)
         }
     }
 
@@ -213,6 +249,22 @@ final class CookieBridge {
 
     private static func cookiesMatch(_ lhs: HTTPCookie, _ rhs: HTTPCookie) -> Bool {
         lhs.value == rhs.value && lhs.expiresDate == rhs.expiresDate
+    }
+
+    private static func isStrictlyNewer(_ candidate: HTTPCookie, than existing: HTTPCookie) -> Bool {
+        guard let candidateExpiry = candidate.expiresDate,
+              let existingExpiry = existing.expiresDate else {
+            return false
+        }
+        return candidateExpiry > existingExpiry
+    }
+
+    private static func shouldPrefer(candidate: HTTPCookie, over existing: HTTPCookie) -> Bool {
+        guard let candidateExpiry = candidate.expiresDate,
+              let existingExpiry = existing.expiresDate else {
+            return true
+        }
+        return candidateExpiry >= existingExpiry
     }
 
     private func logCleanupCookies(_ stage: String, urlCookies: [HTTPCookie], webCookies: [HTTPCookie]) {

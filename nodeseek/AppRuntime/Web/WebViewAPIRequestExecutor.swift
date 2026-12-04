@@ -54,25 +54,53 @@ enum WebViewAPIRequestExecutor {
 
         let initial = try await runFetchInWebView(request: request, url: url, timeoutInterval: timeoutInterval)
         if shouldAttemptInteractiveChallenge(statusCode: initial.statusCode, data: initial.data) {
+            let method = request.httpMethod ?? "GET"
             NetworkDiagnosticRecorder.shared.appendStep(
                 url: url,
-                method: request.httpMethod ?? "GET",
-                detail: "WebView fetch 命中验证 status=\(initial.statusCode), 触发交互式 CF"
+                method: method,
+                detail: "WebView fetch 命中安全检查 status=\(initial.statusCode), 先清理临时风控状态(fog/动作页)后静默重试"
+            )
+            await resetTransientChallengeState()
+            let cleanRetry = try await runFetchInWebView(request: request, url: url, timeoutInterval: timeoutInterval)
+            if !shouldAttemptInteractiveChallenge(statusCode: cleanRetry.statusCode, data: cleanRetry.data) {
+                NetworkDiagnosticRecorder.shared.appendStep(
+                    url: url,
+                    method: method,
+                    detail: "清理风控状态后静默重试成功 status=\(cleanRetry.statusCode)"
+                )
+                await NodeSeekCookieSession().captureWebViewSession()
+                return (cleanRetry.statusCode, cleanRetry.data)
+            }
+
+            NetworkDiagnosticRecorder.shared.appendStep(
+                url: url,
+                method: method,
+                detail: "静默重试仍命中验证 status=\(cleanRetry.statusCode), 触发交互式 CF"
             )
             let solved = await CloudflareChallengeCoordinator.shared.solveIfNeeded(for: NodeSeekSite.baseURL)
             NetworkDiagnosticRecorder.shared.appendStep(
                 url: url,
-                method: request.httpMethod ?? "GET",
+                method: method,
                 detail: "交互式 CF 验证结果 solved=\(solved)"
             )
             if solved {
+                await NodeSeekCookieSession().clearTransientChallengeCookies()
+                HiddenWebViewPageActionScheduler.invalidatePreparedPage()
                 let retried = try await runFetchInWebView(request: request, url: url, timeoutInterval: timeoutInterval)
                 await NodeSeekCookieSession().captureWebViewSession()
                 return (retried.statusCode, retried.data)
             }
+            return (cleanRetry.statusCode, cleanRetry.data)
         }
         await NodeSeekCookieSession().captureWebViewSession()
         return (initial.statusCode, initial.data)
+    }
+
+    private static func resetTransientChallengeState() async {
+        await NodeSeekCookieSession().clearTransientChallengeCookies()
+        HiddenWebViewPageActionScheduler.invalidatePreparedPage()
+        HiddenWebViewPostActionPageScheduler.invalidatePreparedPage()
+        CloudflareRoutingState.shared.reset()
     }
 
     private static func runFetchInWebView(
@@ -146,6 +174,9 @@ enum WebViewAPIRequestExecutor {
 
     private static func shouldAttemptInteractiveChallenge(statusCode: Int, data: Data) -> Bool {
         if statusCode == 403 || statusCode == 503 {
+            return true
+        }
+        if statusCode == 500 && HTMLPayloadInspector.looksLikeHTMLPayload(data) {
             return true
         }
         return HTMLPayloadInspector.containsCloudflareChallenge(data)

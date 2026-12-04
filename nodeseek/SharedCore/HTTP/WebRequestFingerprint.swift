@@ -25,7 +25,9 @@ enum WebRequestFingerprint {
 
     nonisolated static func updateNativeUserAgent(_ rawValue: String?) {
         guard let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !trimmed.isEmpty else {
+              !trimmed.isEmpty,
+              trimmed.contains("Version/"),
+              trimmed.contains("Safari/") else {
             return
         }
         lock.withLock {
@@ -33,17 +35,21 @@ enum WebRequestFingerprint {
         }
     }
 
+    nonisolated static let safariApplicationName: String = {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        return "Version/\(os.majorVersion).\(os.minorVersion) Mobile/15E148 Safari/604.1"
+    }()
+
     /// 系统版本和设备型号运行期不变，只算一次；每个兜底请求都会读取它。
     private nonisolated static let fallbackUserAgent: String = {
         let os = ProcessInfo.processInfo.operatingSystemVersion
         let osToken = os.patchVersion > 0
             ? "\(os.majorVersion)_\(os.minorVersion)_\(os.patchVersion)"
             : "\(os.majorVersion)_\(os.minorVersion)"
-        let safariVersion = "\(os.majorVersion).0"
         let isPad = isPadDevice
         let platformToken = isPad ? "iPad" : "iPhone"
         let cpuToken = isPad ? "CPU OS" : "CPU iPhone OS"
-        return "Mozilla/5.0 (\(platformToken); \(cpuToken) \(osToken) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/\(safariVersion) Mobile/15E148 Safari/604.1"
+        return "Mozilla/5.0 (\(platformToken); \(cpuToken) \(osToken) like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) \(safariApplicationName)"
     }()
 
     nonisolated static var acceptLanguage: String {
@@ -90,7 +96,10 @@ enum WebRequestFingerprint {
     nonisolated static func applyJSONHeaders(to request: inout URLRequest, referer: URL? = nil) {
         applyCommonHeaders(to: &request, includeReferer: true)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let method = (request.httpMethod ?? "GET").uppercased()
+        if method != "GET" || request.httpBody != nil {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         if let referer {
             request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer")
         }

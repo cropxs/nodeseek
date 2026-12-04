@@ -11,6 +11,7 @@ protocol NodeSeekCookieSessionManaging: AnyObject {
     func captureWebViewSession() async
     func prepareHTTPLoad() async
     func prepareMediaRequest() async
+    func clearTransientChallengeCookies() async
     func clearLoginSession() async
     func exportAccountSessionCookies() async -> [HTTPCookie]
     func exportCloudflareCookies() async -> [HTTPCookie]
@@ -25,6 +26,7 @@ extension NodeSeekCookieSessionManaging {
     }
 
     func exportAccountSessionCookies() async -> [HTTPCookie] { [] }
+    func clearTransientChallengeCookies() async {}
     func exportCloudflareCookies() async -> [HTTPCookie] { [] }
     func importCloudflareCookies(_ cookies: [HTTPCookie]) async {}
     func replaceAccountSessionCookies(with cookies: [HTTPCookie]) async {}
@@ -69,6 +71,10 @@ final class NodeSeekCookieSession: NodeSeekCookieSessionManaging {
 
     func prepareMediaRequest() async {
         await bridge.syncWebViewCookiesToURLSession()
+    }
+
+    func clearTransientChallengeCookies() async {
+        await bridge.clearTransientChallengeCookies()
     }
 
     func clearLoginSession() async {

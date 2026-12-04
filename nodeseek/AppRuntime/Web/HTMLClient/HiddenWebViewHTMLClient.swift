@@ -261,6 +261,7 @@ private final class HiddenWebViewPreloadLoader: NSObject, WKNavigationDelegate {
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        WebRequestFingerprint.configureSafariUserAgent(on: configuration)
 
         let webView = NoBounceWebView(frame: .zero, configuration: configuration)
         WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
@@ -431,6 +432,8 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     private var headers: [String: String] = [:]
     private var initialURL: URL?
     private var lastCompletedResponse: HTMLResponse?
+    private var lastCompletedAt: Date?
+    private let maxAutomationPageReuseAge: TimeInterval = 120
     private var completed = false
     private var challengePollCount = 0
     private let maxChallengePollCount = 8
@@ -443,6 +446,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         let configuration = WKWebViewConfiguration()
         TerminalSourceCaptureScript.install(on: configuration)
         configuration.websiteDataStore = .default()
+        WebRequestFingerprint.configureSafariUserAgent(on: configuration)
         self.webView = NoBounceWebView(frame: .zero, configuration: configuration)
         self.cookieSession = NodeSeekCookieSession(
             webCookieStore: WKWebCookieStoreAdapter(
@@ -788,10 +792,15 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
             ]
         }
         await cookieSession.captureWebViewSession()
-        return result as? [String: Any] ?? [
+        let dictionary = result as? [String: Any] ?? [
             "ok": false,
             "reason": "invalid_script_result"
         ]
+        if let code = (dictionary["statusCode"] as? NSNumber)?.intValue, code >= 400 {
+            lastCompletedResponse = nil
+            lastCompletedAt = nil
+        }
+        return dictionary
     }
 
     private func loadAutomationPage(pageURL: URL, timeoutInterval: TimeInterval) async throws -> HTMLResponse {
@@ -822,8 +831,14 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         actionName: String,
         reusesSameOriginPage: Bool
     ) -> HTMLResponse? {
-        guard let response = lastCompletedResponse else {
+        guard let response = lastCompletedResponse, let completedAt = lastCompletedAt else {
             AppLog.info(.webView, "动作页缓存未命中: action=\(actionName), reason=noCompletedPage")
+            return nil
+        }
+        guard Date().timeIntervalSince(completedAt) <= maxAutomationPageReuseAge else {
+            AppLog.info(.webView, "动作页缓存已过期，重新加载: action=\(actionName)")
+            lastCompletedResponse = nil
+            lastCompletedAt = nil
             return nil
         }
         let isMatchingURL = reusesSameOriginPage
@@ -1001,6 +1016,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         switch result {
         case .success(let response):
             lastCompletedResponse = response
+            lastCompletedAt = Date()
             AppLog.info(.webView, "抓取完成: status=\(response.statusCode), htmlLength=\(response.html.count), finalURL=\(response.finalURL.absoluteString)")
             continuation.resume(returning: response)
         case .failure(let error):
@@ -1310,6 +1326,7 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         continuation = nil
         initialURL = nil
         lastCompletedResponse = nil
+        lastCompletedAt = nil
         statusCode = 200
         headers = [:]
         completed = false

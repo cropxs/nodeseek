@@ -28,6 +28,7 @@ nonisolated enum HTMLPayloadInspector {
         let normalized = normalizedHTML(html)
         return normalized.contains("just a moment")
             || normalized.contains("window._cf_chl_opt")
+            || normalized.contains("window.__cf$cv$params")
             || normalized.contains("/cdn-cgi/challenge-platform/")
             || normalized.contains("challenge-platform")
             || normalized.contains("cf-turnstile")
@@ -36,6 +37,10 @@ nonisolated enum HTMLPayloadInspector {
             || normalized.contains("verify you are human")
             || normalized.contains("enable javascript and cookies to continue")
             || normalized.contains("attention required! | cloudflare")
+            || normalized.contains("<title>安全检查中")
+            || normalized.contains("<title>nodeseek | security check")
+            || normalized.contains("warning.nodeseek.com/secure-check")
+            || normalized.contains("不支持ios的应用内嵌浏览器")
     }
 
     private static func normalizedPrefix(from data: Data) -> String? {

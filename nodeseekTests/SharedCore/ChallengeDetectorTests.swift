@@ -183,4 +183,25 @@ struct ChallengeDetectorTests {
         #expect(ChallengeDetector.containsUsableNodeSeekHTML(html) == false)
         #expect(challenge == .cloudflare(url))
     }
+
+    @Test func detectsNodeSeekSecureCheckHTTP500AsCloudflare() {
+        let url = URL(string: "https://www.nodeseek.com/post-1105759-1")!
+        let response = HTMLResponse(
+            statusCode: 500,
+            headers: [:],
+            finalURL: url,
+            html: "<html><head><title>安全检查中...</title></head><body><script>window.__CF$cv$params={r:'abc'}</script></body></html>"
+        )
+
+        #expect(ChallengeDetector().detect(response: response) == .cloudflare(url))
+
+        let warningURL = URL(string: "https://warning.nodeseek.com/secure-check")!
+        let warningResponse = HTMLResponse(
+            statusCode: 200,
+            headers: [:],
+            finalURL: warningURL,
+            html: "<html><body>不支持iOS的应用内嵌浏览器</body></html>"
+        )
+        #expect(ChallengeDetector().detect(response: warningResponse) == .cloudflare(warningURL))
+    }
 }

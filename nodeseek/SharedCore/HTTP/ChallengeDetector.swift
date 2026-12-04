@@ -22,6 +22,10 @@ nonisolated struct ChallengeDetector: Sendable {
             return nil
         }
 
+        if response.finalURL.host?.lowercased() == "warning.nodeseek.com" {
+            return .cloudflare(response.finalURL)
+        }
+
         if isCloudflareChallenge(html: response.html, headers: response.headers) {
             return .cloudflare(response.finalURL)
         }

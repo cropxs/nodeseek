@@ -122,6 +122,7 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
         self.onFinish = onFinish
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
+        WebRequestFingerprint.configureSafariUserAgent(on: configuration)
         configuration.userContentController = NodeSeekWebThemeSupport.makeUserContentController()
         self.webView = NoBounceWebView(frame: .zero, configuration: configuration)
         super.init(nibName: nil, bundle: nil)

@@ -125,11 +125,16 @@ struct AccountVaultTests {
         let sortBy = try cookie(name: "sortBy", domain: "www.nodeseek.com")
         let hmti = try cookie(name: "hmti_", domain: "www.nodeseek.com")
         let external = try cookie(name: "session", domain: "example.com")
+        let fog = try cookie(name: "fog", domain: ".nodeseek.com")
+        let warningCookie = try cookie(name: "ticket", domain: "warning.nodeseek.com")
 
-        let all = [session, pjwt, smac, cfClearance, cfBm, cfChl, colorscheme, sortBy, hmti, external]
+        let all = [session, pjwt, smac, cfClearance, cfBm, cfChl, colorscheme, sortBy, hmti, external, fog, warningCookie]
 
         #expect(NodeSeekCookieClassifier.accountSessionCookies(from: all).map(\.name) == ["session", "pjwt", "smac"])
-        #expect(NodeSeekCookieClassifier.cloudflareCookies(from: all).map(\.name) == ["cf_clearance", "__cf_bm", "cf_chl_rc_m"])
+        #expect(NodeSeekCookieClassifier.cloudflareCookies(from: all).map(\.name) == ["cf_clearance", "__cf_bm", "cf_chl_rc_m", "fog", "ticket"])
+        #expect(NodeSeekCookieClassifier.isTransientChallenge(fog))
+        #expect(NodeSeekCookieClassifier.isTransientChallenge(warningCookie))
+        #expect(NodeSeekCookieClassifier.isTransientChallenge(cfClearance) == false)
         #expect(NodeSeekCookieClassifier.classify(colorscheme) == .sitePreference)
         #expect(NodeSeekCookieClassifier.classify(sortBy) == .sitePreference)
         #expect(NodeSeekCookieClassifier.classify(hmti) == .sitePreference)
