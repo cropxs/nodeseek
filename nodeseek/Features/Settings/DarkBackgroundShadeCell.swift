@@ -59,10 +59,18 @@ final class DarkBackgroundShadeCell: UITableViewCell {
     func configure(selectedShade: DarkBackgroundShade, onSelect: @escaping (DarkBackgroundShade) -> Void) {
         self.selectedShade = selectedShade
         self.onSelectShade = onSelect
-        titleLabel.textColor = ReadingColors.text
         valueLabel.text = selectedShade.title
         for optionView in optionViews {
             optionView.setSelected(optionView.shade == selectedShade)
+        }
+        refreshTheme()
+    }
+
+    func refreshTheme() {
+        titleLabel.textColor = ReadingColors.text
+        iconView.tintColor = .label
+        for optionView in optionViews {
+            optionView.refreshTheme()
         }
     }
 
@@ -154,7 +162,7 @@ private final class DarkBackgroundShadeOptionView: UIControl {
         accessibilityIdentifier = "settings-dark-shade-\(shade.rawValue)"
         accessibilityLabel = "背景灰度 \(shade.title)"
         circleView.backgroundColor = shade.baseColor
-        checkmarkView.tintColor = shade.prefersLightText ? .white : .black
+        checkmarkView.tintColor = shade.usesLightSwatchCheckmark ? .white : .black
         nameLabel.text = shade.title
 
         addSubview(circleView)
@@ -190,6 +198,11 @@ private final class DarkBackgroundShadeOptionView: UIControl {
         nameLabel.font = selected
             ? .systemFont(ofSize: 11, weight: .semibold)
             : .preferredFont(forTextStyle: .caption2)
+    }
+
+    func refreshTheme() {
+        updateSelectionBorder()
+        nameLabel.textColor = isSelected ? ReadingColors.text : .secondaryLabel
     }
 
     override func layoutSubviews() {

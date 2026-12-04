@@ -55,7 +55,7 @@ struct SettingsViewControllerTests {
             let tableView = try #require(viewController.tableView)
             #expect(viewController.title == "设置")
             #expect(tableView.numberOfSections == 8)
-            #expect(tableView.numberOfRows(inSection: 0) == 11)
+            #expect(tableView.numberOfRows(inSection: 0) == 12)
             #expect(tableView.numberOfRows(inSection: 1) == 1)
             #expect(tableView.numberOfRows(inSection: 2) == 3)
             #expect(tableView.numberOfRows(inSection: 3) == 1)
@@ -232,7 +232,7 @@ struct SettingsViewControllerTests {
         let control = try #require(cell.accessoryView as? UISwitch)
         #expect(cell.textLabel?.text == "深色模式图片变暗")
         #expect(control.isOn)
-        #expect(tableView.numberOfRows(inSection: 0) == 11)
+        #expect(tableView.numberOfRows(inSection: 0) == 12)
 
         let levelCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 8, section: 0))
         let levelControl = try #require(levelCell.accessoryView as? UISegmentedControl)
@@ -246,11 +246,11 @@ struct SettingsViewControllerTests {
         control.isOn = false
         control.sendActions(for: .valueChanged)
         #expect(!DetailImageDimmingSettings(userDefaults: defaults).isEnabled)
-        #expect(tableView.numberOfRows(inSection: 0) == 10)
+        #expect(tableView.numberOfRows(inSection: 0) == 11)
         control.isOn = true
         control.sendActions(for: .valueChanged)
         #expect(DetailImageDimmingSettings(userDefaults: defaults).isEnabled)
-        #expect(tableView.numberOfRows(inSection: 0) == 11)
+        #expect(tableView.numberOfRows(inSection: 0) == 12)
         #expect(DetailImageDimmingSettings(userDefaults: defaults).level == .strong)
     }
 
@@ -1192,7 +1192,7 @@ struct SettingsViewControllerTests {
         #expect(!PostListHidePinnedSettings(userDefaults: defaults, storageKey: "hide-pinned").hidesPinnedPosts)
     }
 
-    @Test func appAppearanceSettingsControlsManualModeAndTenGrayShadesWithAdaptiveText() throws {
+    @Test func appAppearanceSettingsControlsManualModeTenGrayShadesAndTextSlider() throws {
         let suiteName = "settings-appearance-control-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         let imageDimmingSuite = "settings-dimming-for-appearance-\(UUID().uuidString)"
@@ -1220,27 +1220,32 @@ struct SettingsViewControllerTests {
             #expect(shade.elevatedColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
             #expect(red > 0 && green > 0 && blue > 0 && alpha == 1)
         }
-        #expect(!DarkBackgroundShade.mistWhite.prefersLightText)
-        #expect(DarkBackgroundShade.mistWhite.preferredUserInterfaceStyle == .light)
-        #expect(DarkBackgroundShade.ash.prefersLightText)
-        #expect(DarkBackgroundShade.ash.preferredUserInterfaceStyle == .dark)
 
         let previousSharedShade = AppAppearanceSettings.shared.darkShade
+        let previousSharedTextBrightness = AppAppearanceSettings.shared.textBrightness
         let previousCustomActive = AppAppearanceSettings.isCustomShadeActive
         defer {
             AppAppearanceSettings.shared.setDarkShade(previousSharedShade)
+            AppAppearanceSettings.shared.setTextBrightness(previousSharedTextBrightness)
             AppAppearanceSettings.setCustomShadeActive(previousCustomActive)
         }
+        AppAppearanceSettings.shared.setTextBrightness(0.0)
         AppAppearanceSettings.shared.setDarkShade(.mistWhite)
         AppAppearanceSettings.setCustomShadeActive(true)
+        // 选择背景灰度不自动改文字颜色，文字仍保持纯黑默认
+        #expect(AppAppearanceSettings.shared.textBrightness == 0.0)
         var textRed: CGFloat = 0
         var textGreen: CGFloat = 0
         var textBlue: CGFloat = 0
         var textAlpha: CGFloat = 0
         let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
         #expect(ReadingColors.text.resolvedColor(with: darkTraits).getRed(&textRed, green: &textGreen, blue: &textBlue, alpha: &textAlpha))
-        // 太浅的灰度自动使用深色文字而非白色
-        #expect(textRed < 0.25 && textGreen < 0.25 && textBlue < 0.25 && textAlpha == 1)
+        #expect(textRed == 0 && textGreen == 0 && textBlue == 0 && textAlpha == 1)
+
+        // 手动调整到纯白
+        AppAppearanceSettings.shared.setTextBrightness(1.0)
+        #expect(ReadingColors.text.resolvedColor(with: darkTraits).getRed(&textRed, green: &textGreen, blue: &textBlue, alpha: &textAlpha))
+        #expect(textRed == 1 && textGreen == 1 && textBlue == 1 && textAlpha == 1)
 
         var bgRed: CGFloat = 0
         var bgGreen: CGFloat = 0
@@ -1255,6 +1260,7 @@ struct SettingsViewControllerTests {
         #expect(settings.autoSwitchBackground)
         #expect(settings.manualMode == .dark)
         #expect(settings.darkShade == .ash)
+        #expect(settings.textBrightness == 0.0)
 
         let controller = SettingsViewController(
             cacheManager: FakeSettingsCacheManager(cacheByteSize: 0),
@@ -1268,18 +1274,18 @@ struct SettingsViewControllerTests {
         controller.loadViewIfNeeded()
         let tableView = try #require(controller.tableView)
 
-        // 自动切换开启 + 当前浅色：第 10 行为“自动切换背景”，共 11 行
-        #expect(tableView.numberOfRows(inSection: 0) == 11)
+        // 自动切换开启 + 当前浅色：第 10 行“自动切换背景”，第 11 行“文字颜色”，共 12 行
+        #expect(tableView.numberOfRows(inSection: 0) == 12)
         let autoCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 10, section: 0))
         let autoSwitch = try #require(autoCell.accessoryView as? UISwitch)
         #expect(autoCell.textLabel?.text == "自动切换背景")
         #expect(autoSwitch.isOn)
 
-        // 关闭自动切换后，出现“外观模式”与（默认深色对应的）“背景灰度”
+        // 关闭自动切换后，依次为：外观模式(11) -> 文字颜色(12) -> 背景灰度(13)，共 14 行
         autoSwitch.isOn = false
         autoSwitch.sendActions(for: .valueChanged)
         #expect(!settings.autoSwitchBackground)
-        #expect(tableView.numberOfRows(inSection: 0) == 13)
+        #expect(tableView.numberOfRows(inSection: 0) == 14)
 
         let modeCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 11, section: 0))
         let modeControl = try #require(modeCell.accessoryView as? UISegmentedControl)
@@ -1287,10 +1293,21 @@ struct SettingsViewControllerTests {
         #expect(modeControl.numberOfSegments == 2)
         #expect(modeControl.selectedSegmentIndex == 1) // 默认深色
 
-        let shadeCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 12, section: 0))
+        let textColorCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 12, section: 0))
+        #expect(textColorCell.accessibilityIdentifier == "settings-text-color-cell")
+        let slider = try #require(findControl(
+            in: textColorCell.contentView,
+            accessibilityIdentifier: "settings-text-color-slider"
+        ) as? UISlider)
+        #expect(slider.value == 0)
+        slider.value = 1.0
+        slider.sendActions(for: .valueChanged)
+        #expect(settings.textBrightness == 1.0)
+
+        let shadeCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 13, section: 0))
         #expect(shadeCell.accessibilityIdentifier == "settings-dark-background-shade-cell")
 
-        // 选中第 10 档（微灰）
+        // 选中第 10 档（微灰）不应重置手动文字颜色
         let tenthControl = findControl(
             in: shadeCell.contentView,
             accessibilityIdentifier: "settings-dark-shade-\(DarkBackgroundShade.mistWhite.rawValue)"
@@ -1298,12 +1315,13 @@ struct SettingsViewControllerTests {
         let targetControl = try #require(tenthControl)
         targetControl.sendActions(for: .touchUpInside)
         #expect(settings.darkShade == .mistWhite)
+        #expect(settings.textBrightness == 1.0)
 
-        // 手动切换到浅色后，“背景灰度”收起，仅保留“外观模式”
+        // 手动切换到浅色后，“背景灰度”收起，保留“外观模式”与“文字颜色”，共 13 行
         modeControl.selectedSegmentIndex = 0
         modeControl.sendActions(for: .valueChanged)
         #expect(settings.manualMode == .light)
-        #expect(tableView.numberOfRows(inSection: 0) == 12)
+        #expect(tableView.numberOfRows(inSection: 0) == 13)
     }
 
     private func findControl(in root: UIView, accessibilityIdentifier: String) -> UIControl? {

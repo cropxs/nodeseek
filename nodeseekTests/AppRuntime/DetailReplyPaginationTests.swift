@@ -71,4 +71,20 @@ final class DetailReplyPaginationTests: XCTestCase {
         defer { settings.setShowsInlineBar(true) }
         XCTAssertFalse(page.collectionList.rows.contains { if case .replyPagination = $0 { return true }; return false })
     }
+
+    func testFivePageBarJumpAndZeroTotalClampingDoNotCrash() {
+        let cell = DetailReplyPaginationCell(frame: CGRect(x: 0, y: 0, width: 390, height: 56))
+        cell.configure(startPage: 0, totalPages: 0, selectPage: { _ in }, openPicker: {})
+        cell.layoutIfNeeded()
+
+        var selected: [Int] = []
+        cell.configure(startPage: 1, totalPages: 5, selectPage: { selected.append($0) }, openPicker: {})
+        cell.layoutIfNeeded()
+        let stack = cell.contentView.subviews.compactMap { $0 as? UIStackView }.first
+        let buttons = stack?.arrangedSubviews.compactMap { $0 as? UIButton } ?? []
+        let page2 = buttons.first { $0.title(for: .normal) == "2" }
+        XCTAssertNotNil(page2)
+        page2?.sendActions(for: .touchUpInside)
+        XCTAssertEqual(selected, [2])
+    }
 }

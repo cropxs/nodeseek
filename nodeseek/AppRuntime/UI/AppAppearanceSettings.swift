@@ -66,13 +66,9 @@ nonisolated enum DarkBackgroundShade: Int, CaseIterable, Equatable, Sendable {
         }
     }
 
-    /// 较深的 3 档使用浅色文字；较浅的 7 档自动切换为深色文字以保证可读性。
-    var prefersLightText: Bool {
+    /// 仅供色板内部对勾图标自对比使用，不再自动改变全局文字颜色。
+    var usesLightSwatchCheckmark: Bool {
         rawValue <= DarkBackgroundShade.steel.rawValue
-    }
-
-    var preferredUserInterfaceStyle: UIUserInterfaceStyle {
-        prefersLightText ? .dark : .light
     }
 
     /// 主背景与分组底层背景。
@@ -167,34 +163,52 @@ final class AppAppearanceSettings {
         let raw = UserDefaults.standard.object(forKey: DefaultKey.darkShade) as? Int
         return raw.flatMap(DarkBackgroundShade.init(rawValue:)) ?? .ash
     }()
+    private nonisolated(unsafe) static var cachedSharedTextBrightness: Double = {
+        guard let stored = UserDefaults.standard.object(forKey: DefaultKey.textBrightness) as? Double else {
+            return 0.0
+        }
+        return clampBrightness(stored)
+    }()
     private nonisolated(unsafe) static var cachedSharedCustomShadeActive = false
 
     private enum DefaultKey {
         static let autoSwitchBackground = "appAppearance.autoSwitchBackground"
         static let manualMode = "appAppearance.manualMode"
         static let darkShade = "appAppearance.darkShade.v2"
+        static let textBrightness = "appAppearance.textBrightness"
     }
 
     private let userDefaults: UserDefaults
     private let autoSwitchKey: String
     private let manualModeKey: String
     private let darkShadeKey: String
+    private let textBrightnessKey: String
 
     nonisolated init(
         userDefaults: UserDefaults = .standard,
         autoSwitchKey: String = DefaultKey.autoSwitchBackground,
         manualModeKey: String = DefaultKey.manualMode,
-        darkShadeKey: String = DefaultKey.darkShade
+        darkShadeKey: String = DefaultKey.darkShade,
+        textBrightnessKey: String = DefaultKey.textBrightness
     ) {
         self.userDefaults = userDefaults
         self.autoSwitchKey = autoSwitchKey
         self.manualModeKey = manualModeKey
         self.darkShadeKey = darkShadeKey
+        self.textBrightnessKey = textBrightnessKey
     }
 
-    /// 让 nonisolated 的 `ReadingColors` 动态取色闭包安全读取当前选中的灰度与生效状态。
+    /// 让 nonisolated 的 `ReadingColors` 动态取色闭包安全读取当前背景灰度与文字明度。
     nonisolated static var activeDarkShade: DarkBackgroundShade {
         lock.withLock { cachedSharedDarkShade }
+    }
+
+    nonisolated static var activeTextBrightness: Double {
+        lock.withLock { cachedSharedTextBrightness }
+    }
+
+    nonisolated static var activeTextColor: UIColor {
+        UIColor(white: activeTextBrightness, alpha: 1)
     }
 
     nonisolated static var isCustomShadeActive: Bool {
@@ -205,6 +219,17 @@ final class AppAppearanceSettings {
         lock.withLock {
             cachedSharedCustomShadeActive = active
         }
+    }
+
+    nonisolated static func syncSharedTextBrightness(_ value: Double) {
+        let clamped = clampBrightness(value)
+        lock.withLock {
+            cachedSharedTextBrightness = clamped
+        }
+    }
+
+    private nonisolated static func clampBrightness(_ value: Double) -> Double {
+        min(max(value, 0.0), 1.0)
     }
 
     var autoSwitchBackground: Bool {
@@ -228,6 +253,18 @@ final class AppAppearanceSettings {
             return .ash
         }
         return shade
+    }
+
+    /// 0.0 为纯黑（默认），1.0 为纯白，由设置中的「文字颜色」滑条手动控制。
+    var textBrightness: Double {
+        guard let stored = userDefaults.object(forKey: textBrightnessKey) as? Double else {
+            return 0.0
+        }
+        return Self.clampBrightness(stored)
+    }
+
+    var textColor: UIColor {
+        UIColor(white: textBrightness, alpha: 1)
     }
 
     var overrideUserInterfaceStyle: UIUserInterfaceStyle {
@@ -260,6 +297,16 @@ final class AppAppearanceSettings {
             Self.lock.withLock {
                 Self.cachedSharedDarkShade = shade
             }
+        }
+        notifyChange()
+    }
+
+    func setTextBrightness(_ brightness: Double) {
+        let clamped = Self.clampBrightness(brightness)
+        guard abs(textBrightness - clamped) >= 0.001 || userDefaults.object(forKey: textBrightnessKey) == nil else { return }
+        userDefaults.set(clamped, forKey: textBrightnessKey)
+        if self === Self.shared {
+            Self.syncSharedTextBrightness(clamped)
         }
         notifyChange()
     }
@@ -301,12 +348,11 @@ enum AppAppearanceCoordinator {
         let darkBranch = settings.isDarkActive(for: window.traitCollection)
         if settings === AppAppearanceSettings.shared {
             AppAppearanceSettings.setCustomShadeActive(darkBranch)
+            AppAppearanceSettings.syncSharedTextBrightness(settings.textBrightness)
         }
 
-        // 在 window 上保留系统/手动的深浅色判断，在 rootViewController 上按背景亮度切换文字明暗样式。
-        let contentStyle: UIUserInterfaceStyle = darkBranch
-            ? settings.darkShade.preferredUserInterfaceStyle
-            : .unspecified
+        // 前景明暗样式完全由手动「文字颜色」滑条决定；背景灰度不再自动改动文字颜色。
+        let contentStyle: UIUserInterfaceStyle = settings.textBrightness >= 0.5 ? .dark : .light
         applyContentStyle(contentStyle, to: window.rootViewController)
 
         reapplyColor(on: window) { ReadingColors.background }

@@ -39,12 +39,17 @@ final class DetailReplyPaginationCell: UICollectionViewCell {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     func configure(startPage: Int, totalPages: Int, selectPage: @escaping (Int) -> Void, openPicker: @escaping () -> Void) {
-        self.startPage = startPage
-        self.totalPages = totalPages
+        let safeTotal = max(1, totalPages)
+        let safeStart = min(max(1, startPage), safeTotal)
+        let changed = self.startPage != safeStart || self.totalPages != safeTotal || items.isEmpty
+        self.startPage = safeStart
+        self.totalPages = safeTotal
         self.selectPage = selectPage
         self.openPicker = openPicker
-        items = []
-        setNeedsLayout()
+        if changed {
+            items = []
+            setNeedsLayout()
+        }
     }
 
     static func height(for traits: UITraitCollection) -> CGFloat {
@@ -93,15 +98,17 @@ final class DetailReplyPaginationCell: UICollectionViewCell {
 
     /// 页数少时全部列出；否则保留首页、当前页附近和末页，最多 7 项。
     private func fullControls() -> [Item] {
-        if totalPages <= 5 {
-            return [.previous] + (1...totalPages).map(Item.page) + [.next]
+        let safeTotal = max(1, totalPages)
+        let safeStart = min(max(1, startPage), safeTotal)
+        if safeTotal <= 5 {
+            return [.previous] + (1...safeTotal).map(Item.page) + [.next]
         }
-        var pages = [1, startPage, totalPages]
-        if startPage <= 2 { pages += [2, 3] }
-        if startPage >= totalPages - 1 { pages += [totalPages - 2, totalPages - 1] }
+        var pages = [1, safeStart, safeTotal]
+        if safeStart <= 2 { pages += [2, 3] }
+        if safeStart >= safeTotal - 1 { pages += [safeTotal - 2, safeTotal - 1] }
         var result: [Item] = [.previous]
         var previous = 0
-        for page in Set(pages).sorted() {
+        for page in Set(pages).sorted() where (1...safeTotal).contains(page) {
             if page - previous > 1 { result.append(.picker) }
             result.append(.page(page))
             previous = page

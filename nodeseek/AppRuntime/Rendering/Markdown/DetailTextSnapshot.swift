@@ -69,6 +69,7 @@ nonisolated struct DetailTextAppearance: Sendable, Equatable {
     let pointSize: CGFloat
     let scale: CGFloat
     let dark: Bool
+    var textBrightness: CGFloat = AppAppearanceSettings.activeTextBrightness
 }
 
 nonisolated struct DetailTextSegment: Sendable {

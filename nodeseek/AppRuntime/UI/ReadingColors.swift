@@ -1,40 +1,13 @@
 import UIKit
 
-/// 夜间阅读降低明暗反差并支持自定义灰度，较浅灰度自动切换高对比深色文字。
+/// 背景颜色跟随系统或自定义 10 档灰度，文字颜色由设置中的「文字颜色」滑条手动控制（默认纯黑）。
 nonisolated enum ReadingColors {
-    private static let lightModeTraits = UITraitCollection(userInterfaceStyle: .light)
-    private static let customLightTitle = UIColor(white: 0.96, alpha: 1)
-    private static let customLightBody = UIColor(white: 0.92, alpha: 1)
-    private static let customDarkTitle = UIColor(red: 17 / 255, green: 18 / 255, blue: 20 / 255, alpha: 1)
-    private static let customDarkBody = UIColor(red: 28 / 255, green: 30 / 255, blue: 33 / 255, alpha: 1)
-
-    // 列表未读标题比正文更亮，保留与已读标题的区分。
-    static let unreadTitle = UIColor { traits in
-        if AppAppearanceSettings.isCustomShadeActive {
-            return AppAppearanceSettings.activeDarkShade.prefersLightText
-                ? customLightTitle
-                : customDarkTitle
-        }
-        if traits.userInterfaceStyle == .dark {
-            return AppAppearanceSettings.activeDarkShade.prefersLightText
-                ? UIColor(named: "ReadingUnreadTitle")!.resolvedColor(with: traits)
-                : customDarkTitle
-        }
-        return UIColor.label.resolvedColor(with: lightModeTraits)
+    static let unreadTitle = UIColor { _ in
+        AppAppearanceSettings.activeTextColor
     }
 
-    static let text = UIColor { traits in
-        if AppAppearanceSettings.isCustomShadeActive {
-            return AppAppearanceSettings.activeDarkShade.prefersLightText
-                ? customLightBody
-                : customDarkBody
-        }
-        if traits.userInterfaceStyle == .dark {
-            return AppAppearanceSettings.activeDarkShade.prefersLightText
-                ? UIColor(named: "ReadingText")!.resolvedColor(with: traits)
-                : customDarkBody
-        }
-        return UIColor.label.resolvedColor(with: lightModeTraits)
+    static let text = UIColor { _ in
+        AppAppearanceSettings.activeTextColor
     }
 
     static let background = UIColor { traits in

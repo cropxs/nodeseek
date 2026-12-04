@@ -146,12 +146,14 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
         snapshot.appendSections([0])
         snapshot.appendItems(keys)
+        let previousItems = data.snapshot().itemIdentifiers
+        if refresh, !previousItems.isEmpty {
+            // 整页重建（如跳页插入提示行或刷新楼层）时用 reloadData 原子替换，避免 diffable 对同批移动与 insert/reconfigure 抛异常闪退。
+            data.applySnapshotUsingReloadData(snapshot) { [weak self] in self?.scheduleBatchFetchCheck() }
+            return
+        }
         if !refresh, keys.contains("reply-pages"), data.snapshot().indexOfItem("reply-pages") != nil {
             snapshot.reconfigureItems(["reply-pages"])
-        }
-        if refresh {
-            let previous = Set(data.snapshot().itemIdentifiers)
-            snapshot.reconfigureItems(keys.filter(previous.contains))
         }
         data.apply(snapshot, animatingDifferences: false) { [weak self] in self?.scheduleBatchFetchCheck() }
     }
@@ -207,7 +209,14 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
     }
 
     private func cell(in list: UICollectionView, at path: IndexPath, key: String) -> UICollectionViewCell {
-        guard let page, rows.indices.contains(path.item) else { preconditionFailure("Missing detail row") }
+        guard let page, rows.indices.contains(path.item) else {
+            AppLog.error(.postDetail, "详情列表行索引越界，返回占位行: item=\(path.item), rows=\(rows.count), key=\(key)")
+            let fallback = list.dequeueReusableCell(withReuseIdentifier: "notice", for: path) as! UICollectionViewListCell
+            fallback.contentConfiguration = nil
+            fallback.backgroundConfiguration = .clear()
+            fallback.contentView.backgroundColor = ReadingColors.background
+            return fallback
+        }
         let row = rows[path.item]
         var source: DetailFloorSource
         var title: String?
@@ -224,7 +233,13 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         var authorRank: Int?
         switch row {
         case .header:
-            let header = page.currentHeaderContent!
+            guard let header = page.currentHeaderContent else {
+                let fallback = list.dequeueReusableCell(withReuseIdentifier: "notice", for: path) as! UICollectionViewListCell
+                fallback.contentConfiguration = nil
+                fallback.backgroundConfiguration = .clear()
+                fallback.contentView.backgroundColor = ReadingColors.background
+                return fallback
+            }
             source = headerSource ?? .init(html: header.contentHTML, visibleMarkdown: nil)
             title = header.title
             requiredLevel = header.requiredReadingLevel
@@ -235,6 +250,14 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             time = header.metadataText
             signature = header.signatureHTML
         case .comment(let index):
+            guard page.comments.indices.contains(index) else {
+                AppLog.error(.postDetail, "详情评论索引越界，返回占位行: index=\(index), count=\(page.comments.count)")
+                let fallback = list.dequeueReusableCell(withReuseIdentifier: "notice", for: path) as! UICollectionViewListCell
+                fallback.contentConfiguration = nil
+                fallback.backgroundConfiguration = .clear()
+                fallback.contentView.backgroundColor = ReadingColors.background
+                return fallback
+            }
             let value = page.comments[index]
             comment = value
             source = .init(comment: value)
@@ -493,7 +516,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             return CGSize(width: width, height: sizingEntryHint.height(for: width))
         }
         if key == "reply-pages" {
-            return CGSize(width: collectionView.bounds.width, height: DetailReplyPaginationCell.height(for: collectionView.traitCollection))
+            return CGSize(width: max(1, collectionView.bounds.width), height: DetailReplyPaginationCell.height(for: collectionView.traitCollection))
         }
         if key == "filter", let page {
             let width = max(1, collectionView.bounds.width)
@@ -729,8 +752,9 @@ extension PostDetailCollectionList {
     }
 
     func scroll(to row: Int, position: UICollectionView.ScrollPosition) {
-        guard keys.indices.contains(row), row < view.numberOfItems(inSection: 0) else { return }
+        guard row >= 0, keys.indices.contains(row), row < view.numberOfItems(inSection: 0) else { return }
         view.layoutIfNeeded()
+        guard row < view.numberOfItems(inSection: 0), view.bounds.width > 0, view.bounds.height > 0 else { return }
         view.scrollToItem(at: IndexPath(item: row, section: 0), at: position, animated: false)
     }
 }

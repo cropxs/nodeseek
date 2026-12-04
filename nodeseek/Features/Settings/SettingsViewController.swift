@@ -143,6 +143,7 @@ class SettingsViewController: UITableViewController {
         case hidePinnedPosts
         case autoSwitchBackground
         case manualAppearanceMode
+        case textColor
         case darkBackgroundShade
     }
 
@@ -267,6 +268,7 @@ class SettingsViewController: UITableViewController {
         tableView.estimatedRowHeight = 72
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "SettingsCell")
         tableView.register(HomeCustomizationPreviewCell.self, forCellReuseIdentifier: HomeCustomizationPreviewCell.reuseIdentifier)
+        tableView.register(TextColorSliderCell.self, forCellReuseIdentifier: TextColorSliderCell.reuseIdentifier)
         tableView.register(DarkBackgroundShadeCell.self, forCellReuseIdentifier: DarkBackgroundShadeCell.reuseIdentifier)
         refreshCacheSize()
         refreshAccountState()
@@ -482,6 +484,7 @@ class SettingsViewController: UITableViewController {
         if !appAppearanceSettings.autoSwitchBackground {
             rows.append(.manualAppearanceMode)
         }
+        rows.append(.textColor)
         let branchTraits = view.window?.traitCollection ?? traitCollection
         if appAppearanceSettings.isDarkActive(for: branchTraits) {
             rows.append(.darkBackgroundShade)
@@ -517,6 +520,8 @@ class SettingsViewController: UITableViewController {
             return autoSwitchBackgroundCell()
         case .manualAppearanceMode:
             return manualAppearanceModeCell()
+        case .textColor:
+            return textColorCell(for: indexPath)
         case .darkBackgroundShade:
             return darkBackgroundShadeCell(for: indexPath)
         }
@@ -988,6 +993,17 @@ class SettingsViewController: UITableViewController {
         return cell
     }
 
+    private func textColorCell(for indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(
+            withIdentifier: TextColorSliderCell.reuseIdentifier,
+            for: indexPath
+        ) as? TextColorSliderCell ?? TextColorSliderCell()
+        cell.configure(brightness: appAppearanceSettings.textBrightness) { [weak self] brightness in
+            self?.appAppearanceSettings.setTextBrightness(brightness)
+        }
+        return cell
+    }
+
     private func darkBackgroundShadeCell(for indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(
             withIdentifier: DarkBackgroundShadeCell.reuseIdentifier,
@@ -1045,8 +1061,10 @@ class SettingsViewController: UITableViewController {
             backgroundColor: ReadingColors.groupedBackground,
             cellBackgroundColor: ReadingColors.secondaryGroupedBackground
         )
-        UIView.performWithoutAnimation {
-            tableView.reloadData()
+        for cell in tableView.visibleCells {
+            cell.textLabel?.textColor = ReadingColors.text
+            (cell as? TextColorSliderCell)?.refreshTheme()
+            (cell as? DarkBackgroundShadeCell)?.refreshTheme()
         }
     }
 
@@ -1306,7 +1324,7 @@ class SettingsViewController: UITableViewController {
             )
         case .textSize:
             showTextSizeSettings()
-        case .homeSearchEntry, .signatureDisplay, .replyPagination, .imageDimming, .imageDimmingLevel, .hidePinnedPosts, .autoSwitchBackground, .manualAppearanceMode, .darkBackgroundShade:
+        case .homeSearchEntry, .signatureDisplay, .replyPagination, .imageDimming, .imageDimmingLevel, .hidePinnedPosts, .autoSwitchBackground, .manualAppearanceMode, .textColor, .darkBackgroundShade:
             break
         }
     }
