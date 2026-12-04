@@ -53,6 +53,11 @@ final class PostPageContainerViewController: UIPageViewController {
         showCurrentOrFirstPage()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        disableVerticalScrollIndicators()
+    }
+
     func configure(categories: [PostListCategoryItem]) {
         guard self.categories != categories else { return }
         self.categories = categories
@@ -120,10 +125,20 @@ final class PostPageContainerViewController: UIPageViewController {
         dataSource = self
         delegate = self
 
-        if let pagingScrollView = view.subviews.compactMap({ $0 as? UIScrollView }).first {
-            pagingScrollView.isDirectionalLockEnabled = true
-            pagingScrollView.showsHorizontalScrollIndicator = false
-            installLeadingBoundaryPanListener(on: pagingScrollView)
+        disableVerticalScrollIndicators()
+        if let scrollView = view.subviews.compactMap({ $0 as? UIScrollView }).first {
+            scrollView.isDirectionalLockEnabled = true
+            installLeadingBoundaryPanListener(on: scrollView)
+        }
+    }
+
+    private func disableVerticalScrollIndicators() {
+        for subview in view.subviews {
+            guard let scrollView = subview as? UIScrollView else { continue }
+            scrollView.showsHorizontalScrollIndicator = false
+            scrollView.showsVerticalScrollIndicator = false
+            scrollView.alwaysBounceVertical = false
+            scrollView.contentInsetAdjustmentBehavior = .never
         }
     }
 

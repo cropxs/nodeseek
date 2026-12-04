@@ -13,22 +13,26 @@ final class PostSummarySkeletonCell: UITableViewCell {
     private enum Layout {
         static let verticalSpacing: CGFloat = 8
         static let titleHeight: CGFloat = 18
-        static let metaHeight: CGFloat = 13
+        static let metaHeight: CGFloat = 14
+        static let boardWidth: CGFloat = 30
+        static let boardHeight: CGFloat = 15
+        static let miniAvatarSize: CGFloat = 16
         static let contentInset = UIEdgeInsets(
-            top: PostListCellStyle.Layout.verticalContentInset,
+            top: 12,
             left: 16,
-            bottom: PostListCellStyle.Layout.verticalContentInset,
-            right: 12
+            bottom: 12,
+            right: 16
         )
     }
 
+    private let boardPlaceholder = UIView()
     private let avatarPlaceholder = UIView()
     private let titlePlaceholder = UIView()
     private let metaPlaceholder1 = UIView()
     private let metaPlaceholder2 = UIView()
 
     private var placeholderViews: [UIView] {
-        [avatarPlaceholder, titlePlaceholder, metaPlaceholder1, metaPlaceholder2]
+        [boardPlaceholder, avatarPlaceholder, titlePlaceholder, metaPlaceholder1, metaPlaceholder2]
     }
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
@@ -59,22 +63,24 @@ final class PostSummarySkeletonCell: UITableViewCell {
         backgroundColor = .clear
         separatorInset = .zero
 
-        let metaStack = UIStackView(arrangedSubviews: [metaPlaceholder1, metaPlaceholder2])
+        let spacer = UIView()
+        let metaStack = UIStackView(arrangedSubviews: [avatarPlaceholder, metaPlaceholder1, spacer, metaPlaceholder2])
         metaStack.axis = .horizontal
-        metaStack.spacing = 8
+        metaStack.spacing = 6
         metaStack.alignment = .center
 
         let textStack = UIStackView(arrangedSubviews: [titlePlaceholder, metaStack])
         textStack.axis = .vertical
         textStack.spacing = Layout.verticalSpacing
-        textStack.alignment = .leading
+        textStack.alignment = .fill
         textStack.translatesAutoresizingMaskIntoConstraints = false
 
-        avatarPlaceholder.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(avatarPlaceholder)
+        boardPlaceholder.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(boardPlaceholder)
         contentView.addSubview(textStack)
 
-        avatarPlaceholder.layer.cornerRadius = PostListCellStyle.Avatar.cornerRadius
+        boardPlaceholder.layer.cornerRadius = 4
+        avatarPlaceholder.layer.cornerRadius = 4
         titlePlaceholder.layer.cornerRadius = 5
         metaPlaceholder1.layer.cornerRadius = 4
         metaPlaceholder2.layer.cornerRadius = 4
@@ -84,24 +90,28 @@ final class PostSummarySkeletonCell: UITableViewCell {
         }
 
         let inset = Layout.contentInset
+        let minHeightConstraint = contentView.heightAnchor.constraint(
+            greaterThanOrEqualToConstant: PostListCellStyle.Avatar.skeletonSize + PostListCellStyle.Layout.verticalContentInset * 2
+        )
+        minHeightConstraint.priority = .defaultHigh
         NSLayoutConstraint.activate([
-            avatarPlaceholder.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: inset.left),
-            avatarPlaceholder.topAnchor.constraint(equalTo: contentView.topAnchor, constant: inset.top),
-            avatarPlaceholder.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -inset.bottom),
-            avatarPlaceholder.widthAnchor.constraint(equalToConstant: PostListCellStyle.Avatar.skeletonSize),
-            avatarPlaceholder.heightAnchor.constraint(equalToConstant: PostListCellStyle.Avatar.skeletonSize),
+            minHeightConstraint,
+            boardPlaceholder.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: inset.left - 2),
+            boardPlaceholder.centerYAnchor.constraint(equalTo: titlePlaceholder.centerYAnchor),
+            boardPlaceholder.widthAnchor.constraint(equalToConstant: Layout.boardWidth),
+            boardPlaceholder.heightAnchor.constraint(equalToConstant: Layout.boardHeight),
 
-            textStack.leadingAnchor.constraint(
-                equalTo: avatarPlaceholder.trailingAnchor,
-                constant: PostListCellStyle.Layout.horizontalSpacing
-            ),
+            textStack.leadingAnchor.constraint(equalTo: boardPlaceholder.trailingAnchor, constant: 8),
             textStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -inset.right),
-            textStack.centerYAnchor.constraint(equalTo: avatarPlaceholder.centerYAnchor),
+            textStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: inset.top),
+            textStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -inset.bottom),
+
+            avatarPlaceholder.widthAnchor.constraint(equalToConstant: Layout.miniAvatarSize),
+            avatarPlaceholder.heightAnchor.constraint(equalToConstant: Layout.miniAvatarSize),
 
             titlePlaceholder.heightAnchor.constraint(equalToConstant: Layout.titleHeight),
-            titlePlaceholder.widthAnchor.constraint(equalTo: textStack.widthAnchor, multiplier: 0.78),
             metaPlaceholder1.heightAnchor.constraint(equalToConstant: Layout.metaHeight),
-            metaPlaceholder1.widthAnchor.constraint(equalTo: textStack.widthAnchor, multiplier: 0.32),
+            metaPlaceholder1.widthAnchor.constraint(equalTo: textStack.widthAnchor, multiplier: 0.34),
             metaPlaceholder2.heightAnchor.constraint(equalToConstant: Layout.metaHeight),
             metaPlaceholder2.widthAnchor.constraint(equalTo: textStack.widthAnchor, multiplier: 0.22)
         ])

@@ -103,7 +103,7 @@ nonisolated enum AppTypography {
     }
 
     static func listTitleFont(pointOffset: CGFloat = AppTextSizeSettings.shared.pointOffset) -> UIFont {
-        font(basePointSize: 17, weight: .medium, pointOffset: pointOffset)
+        font(basePointSize: 17, weight: .regular, pointOffset: pointOffset)
     }
 
     static func listMetadataFont(pointOffset: CGFloat = AppTextSizeSettings.shared.pointOffset) -> UIFont {

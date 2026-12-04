@@ -12,12 +12,22 @@ import UIKit
 final class PostSummaryCell: UITableViewCell {
     static let reuseIdentifier = "PostSummaryCell"
 
+    private let boardLabel: UILabel = {
+        let label = UILabel()
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.65
+        label.numberOfLines = 1
+        return label
+    }()
+
     private let avatarImageView: UIImageView = {
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFill
-        imageView.layer.cornerRadius = PostListCellStyle.Avatar.cornerRadius
+        imageView.layer.cornerRadius = 4
         imageView.layer.masksToBounds = true
-        imageView.backgroundColor = .systemGray5
+        imageView.backgroundColor = .secondarySystemBackground
         return imageView
     }()
 
@@ -32,6 +42,12 @@ final class PostSummaryCell: UITableViewCell {
         let label = UILabel()
         label.numberOfLines = Int(PostListCellStyle.Typography.metadataMaximumNumberOfLines)
         label.lineBreakMode = .byTruncatingTail
+        return label
+    }()
+
+    private let statsLabel: UILabel = {
+        let label = UILabel()
+        label.numberOfLines = 1
         return label
     }()
 
@@ -63,8 +79,11 @@ final class PostSummaryCell: UITableViewCell {
         layout = nil
         searchHighlightTerms = []
         homeStyle = .default
+        boardLabel.text = nil
+        boardLabel.isHidden = true
+        statsLabel.attributedText = nil
         titleLabel.numberOfLines = Int(PostListCellStyle.Typography.titleMaximumNumberOfLines)
-        avatarImageView.layer.cornerRadius = PostListCellStyle.Avatar.cornerRadius
+        avatarImageView.layer.cornerRadius = 4
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -142,30 +161,46 @@ final class PostSummaryCell: UITableViewCell {
     private func apply(_ layout: PostSummaryLayout) {
         self.layout = layout
         self.homeStyle = layout.context.homeStyle
+        if let boardText = layout.boardText, layout.boardFrame != nil {
+            boardLabel.isHidden = false
+            boardLabel.font = layout.boardFont
+            boardLabel.text = boardText
+        } else {
+            boardLabel.isHidden = true
+            boardLabel.text = nil
+        }
         titleLabel.numberOfLines = layout.context.homeStyle.titleMaxLines
-        avatarImageView.layer.cornerRadius = layout.context.homeStyle.density.avatarCornerRadius
+        avatarImageView.layer.cornerRadius = layout.context.homeStyle.density.miniAvatarCornerRadius
         avatarImageView.isHidden = (layout.avatarFrame == nil)
         titleLabel.attributedText = layout.title
         metadataLabel.attributedText = layout.metadata
+        statsLabel.attributedText = layout.stats
+        separatorInset = UIEdgeInsets(top: 0, left: layout.titleFrame.minX, bottom: 0, right: 0)
         applyFrames()
     }
 
     private func applyFrames() {
         guard let layout else { return }
+        if let boardFrame = layout.boardFrame {
+            boardLabel.frame = boardFrame
+        }
         if let avatarFrame = layout.avatarFrame {
             avatarImageView.frame = avatarFrame
         }
         titleLabel.frame = layout.titleFrame
         metadataLabel.frame = layout.metadataFrame
+        statsLabel.frame = layout.statsFrame
     }
 
     private func setupUI() {
         selectionStyle = .none
         backgroundColor = .clear
         separatorInset = .zero
+        contentView.addSubview(boardLabel)
         contentView.addSubview(avatarImageView)
         contentView.addSubview(titleLabel)
         contentView.addSubview(metadataLabel)
+        contentView.addSubview(statsLabel)
     }
 }
 

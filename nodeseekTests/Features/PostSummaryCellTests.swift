@@ -72,7 +72,7 @@ struct PostSummaryCellTests {
         #expect(titleText.string == post.title)
         #expect(titleText.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? UIColor == ReadingColors.unreadTitle)
         #expect((titleText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.pointSize == AppTextSizeSettings.adjustedPointSize(basePointSize: 17))
-        #expect(PostListCellStyle.Typography.titleWeight == .medium)
+        #expect(PostListCellStyle.Typography.titleWeight == .regular)
         #expect(PostListCellStyle.Typography.metadataMaximumNumberOfLines == 1)
         #expect((metadataText.attribute(.font, at: 0, effectiveRange: nil) as? UIFont)?.pointSize == AppTextSizeSettings.adjustedPointSize(basePointSize: 13))
         #expect(metadataText.string.contains("shuai"))
@@ -358,6 +358,39 @@ struct PostSummaryCellTests {
 
         #expect(cell.debugTitleAttributedText !== initialTitle)
         #expect(cell.debugMetadataAttributedText !== initialMetadata)
+    }
+
+    @Test func homeLayoutPlacesBoardOnLeftAndMiniAvatarWithStatsOnMetaRow() throws {
+        let post = PostSummary(
+            id: "11",
+            title: "热榜风格测试标题",
+            url: URL(string: "https://www.nodeseek.com/post-11")!,
+            authorName: "mist",
+            nodeName: "技术",
+            replyCount: 12,
+            viewCount: 345,
+            lastActivityText: "2m ago"
+        )
+        let traits = UITraitCollection(traitsFrom: [
+            UITraitCollection(userInterfaceStyle: .light),
+            UITraitCollection(displayScale: 2)
+        ])
+        let layout = PostSummaryLayout.make(
+            item: PostListItem(post: post, isVisited: false),
+            context: .current(width: 390, traitCollection: traits, homeStyle: .default)
+        )
+
+        let boardFrame = try #require(layout.boardFrame)
+        let avatarFrame = try #require(layout.avatarFrame)
+        #expect(layout.boardText == "技术")
+        #expect(boardFrame.maxX < layout.titleFrame.minX)
+        #expect(avatarFrame.size == CGSize(width: 16, height: 16))
+        #expect(avatarFrame.minY >= layout.titleFrame.maxY)
+        #expect(layout.metadataFrame.minX > avatarFrame.maxX)
+        #expect(layout.statsFrame.minX >= layout.metadataFrame.maxX)
+        #expect(layout.stats.string.contains("345"))
+        #expect(layout.stats.string.contains("12"))
+        #expect(layout.metadata.string == "mist · 2m ago")
     }
 }
 

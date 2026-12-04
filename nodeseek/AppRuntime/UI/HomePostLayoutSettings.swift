@@ -67,6 +67,27 @@ nonisolated enum HomePostLayoutDensity: String, CaseIterable, Codable, Sendable 
         case .relaxed: return 12
         }
     }
+
+    var miniAvatarSize: CGFloat {
+        16
+    }
+
+    var miniAvatarCornerRadius: CGFloat {
+        4
+    }
+
+    var boardColumnWidth: CGFloat {
+        34
+    }
+
+    var boardTrailingSpacing: CGFloat {
+        switch self {
+        case .ultraCompact: return 6
+        case .compact: return 7
+        case .standard: return 8
+        case .relaxed: return 10
+        }
+    }
 }
 
 nonisolated enum HomePostMetadataSize: String, CaseIterable, Codable, Sendable {
@@ -96,6 +117,9 @@ nonisolated struct HomePostLayoutStyle: Equatable, Sendable {
     static let maximumTitlePointSize: CGFloat = 22
     static let defaultTitlePointSize: CGFloat = 17
     static let lineLimitOptions: [Int] = [1, 2, 3, 0]
+    static let minimumAlpha: CGFloat = 0.15
+    static let maximumAlpha: CGFloat = 1.0
+    static let defaultAlpha: CGFloat = 1.0
 
     static let `default` = HomePostLayoutStyle(
         density: .standard,
@@ -106,7 +130,10 @@ nonisolated struct HomePostLayoutStyle: Equatable, Sendable {
         showsAuthorName: true,
         showsViewCount: true,
         metadataSize: .standard,
-        showsSeparator: true
+        showsSeparator: true,
+        topBarAlpha: defaultAlpha,
+        bottomBarAlpha: defaultAlpha,
+        composeButtonAlpha: defaultAlpha
     )
 
     var density: HomePostLayoutDensity
@@ -118,9 +145,40 @@ nonisolated struct HomePostLayoutStyle: Equatable, Sendable {
     var showsViewCount: Bool
     var metadataSize: HomePostMetadataSize
     var showsSeparator: Bool
+    var topBarAlpha: CGFloat
+    var bottomBarAlpha: CGFloat
+    var composeButtonAlpha: CGFloat
+
+    init(
+        density: HomePostLayoutDensity,
+        titlePointSize: CGFloat,
+        isTitleBold: Bool,
+        titleMaxLines: Int,
+        showsAvatar: Bool,
+        showsAuthorName: Bool,
+        showsViewCount: Bool,
+        metadataSize: HomePostMetadataSize,
+        showsSeparator: Bool,
+        topBarAlpha: CGFloat = defaultAlpha,
+        bottomBarAlpha: CGFloat = defaultAlpha,
+        composeButtonAlpha: CGFloat = defaultAlpha
+    ) {
+        self.density = density
+        self.titlePointSize = titlePointSize
+        self.isTitleBold = isTitleBold
+        self.titleMaxLines = titleMaxLines
+        self.showsAvatar = showsAvatar
+        self.showsAuthorName = showsAuthorName
+        self.showsViewCount = showsViewCount
+        self.metadataSize = metadataSize
+        self.showsSeparator = showsSeparator
+        self.topBarAlpha = topBarAlpha
+        self.bottomBarAlpha = bottomBarAlpha
+        self.composeButtonAlpha = composeButtonAlpha
+    }
 
     var titleWeight: UIFont.Weight {
-        isTitleBold ? .bold : .medium
+        isTitleBold ? .bold : .regular
     }
 
     func titleFont(pointOffset: CGFloat = AppTextSizeSettings.shared.pointOffset) -> UIFont {
@@ -154,6 +212,9 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
         static let showsViewCount = "homePostLayout.showsViewCount"
         static let metadataSize = "homePostLayout.metadataSize"
         static let showsSeparator = "homePostLayout.showsSeparator"
+        static let topBarAlpha = "homePostLayout.topBarAlpha"
+        static let bottomBarAlpha = "homePostLayout.bottomBarAlpha"
+        static let composeButtonAlpha = "homePostLayout.composeButtonAlpha"
     }
 
     private let lock = NSLock()
@@ -180,6 +241,18 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
             let metadataSize = userDefaults.string(forKey: Keys.metadataSize)
                 .flatMap(HomePostMetadataSize.init(rawValue:)) ?? .standard
             let showsSeparator = userDefaults.object(forKey: Keys.showsSeparator) as? Bool ?? true
+            let topBarAlpha = Self.normalizedAlpha(
+                (userDefaults.object(forKey: Keys.topBarAlpha) as? Double).map { CGFloat($0) }
+                    ?? HomePostLayoutStyle.defaultAlpha
+            )
+            let bottomBarAlpha = Self.normalizedAlpha(
+                (userDefaults.object(forKey: Keys.bottomBarAlpha) as? Double).map { CGFloat($0) }
+                    ?? HomePostLayoutStyle.defaultAlpha
+            )
+            let composeButtonAlpha = Self.normalizedAlpha(
+                (userDefaults.object(forKey: Keys.composeButtonAlpha) as? Double).map { CGFloat($0) }
+                    ?? HomePostLayoutStyle.defaultAlpha
+            )
 
             return HomePostLayoutStyle(
                 density: density,
@@ -190,7 +263,10 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
                 showsAuthorName: showsAuthorName,
                 showsViewCount: showsViewCount,
                 metadataSize: metadataSize,
-                showsSeparator: showsSeparator
+                showsSeparator: showsSeparator,
+                topBarAlpha: topBarAlpha,
+                bottomBarAlpha: bottomBarAlpha,
+                composeButtonAlpha: composeButtonAlpha
             )
         }
     }
@@ -219,6 +295,11 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
         }
         if !style.showsAvatar {
             parts.append("无头像")
+        }
+        if style.topBarAlpha != HomePostLayoutStyle.defaultAlpha
+            || style.bottomBarAlpha != HomePostLayoutStyle.defaultAlpha
+            || style.composeButtonAlpha != HomePostLayoutStyle.defaultAlpha {
+            parts.append("透明度已调")
         }
         if parts.isEmpty {
             parts.append("已自定义")
@@ -282,6 +363,27 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
         }
     }
 
+    func setTopBarAlpha(_ alpha: CGFloat) {
+        let normalized = Self.normalizedAlpha(alpha)
+        updateIfChanged(abs(currentStyle.topBarAlpha - normalized) >= 0.005) {
+            userDefaults.set(Double(normalized), forKey: Keys.topBarAlpha)
+        }
+    }
+
+    func setBottomBarAlpha(_ alpha: CGFloat) {
+        let normalized = Self.normalizedAlpha(alpha)
+        updateIfChanged(abs(currentStyle.bottomBarAlpha - normalized) >= 0.005) {
+            userDefaults.set(Double(normalized), forKey: Keys.bottomBarAlpha)
+        }
+    }
+
+    func setComposeButtonAlpha(_ alpha: CGFloat) {
+        let normalized = Self.normalizedAlpha(alpha)
+        updateIfChanged(abs(currentStyle.composeButtonAlpha - normalized) >= 0.005) {
+            userDefaults.set(Double(normalized), forKey: Keys.composeButtonAlpha)
+        }
+    }
+
     func reset() {
         updateIfChanged(!isDefault) {
             userDefaults.removeObject(forKey: Keys.density)
@@ -293,11 +395,19 @@ nonisolated final class HomePostLayoutSettings: @unchecked Sendable {
             userDefaults.removeObject(forKey: Keys.showsViewCount)
             userDefaults.removeObject(forKey: Keys.metadataSize)
             userDefaults.removeObject(forKey: Keys.showsSeparator)
+            userDefaults.removeObject(forKey: Keys.topBarAlpha)
+            userDefaults.removeObject(forKey: Keys.bottomBarAlpha)
+            userDefaults.removeObject(forKey: Keys.composeButtonAlpha)
         }
     }
 
     static func normalizedTitlePointSize(_ size: CGFloat) -> CGFloat {
         min(max(size.rounded(), HomePostLayoutStyle.minimumTitlePointSize), HomePostLayoutStyle.maximumTitlePointSize)
+    }
+
+    static func normalizedAlpha(_ alpha: CGFloat) -> CGFloat {
+        let clamped = min(max(alpha, HomePostLayoutStyle.minimumAlpha), HomePostLayoutStyle.maximumAlpha)
+        return (clamped * 100).rounded() / 100
     }
 
     private func updateIfChanged(_ changed: Bool, mutation: () -> Void) {

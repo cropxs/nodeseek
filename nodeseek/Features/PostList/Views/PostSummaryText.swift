@@ -62,6 +62,80 @@ enum PostSummaryText {
         return metadata
     }
 
+    static func authorTimeAttributedText(
+        for post: PostSummary,
+        specialFollowRules: [SpecialFollowKeywordRule] = [],
+        font: UIFont = PostListCellStyle.Typography.metadataFont,
+        showsAuthorName: Bool = true
+    ) -> NSAttributedString {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: UIColor.secondaryLabel
+        ]
+        let result = NSMutableAttributedString()
+
+        if showsAuthorName, let authorName = AuthorDisplayPolicy.displayName(from: post.authorName) {
+            result.append(SpecialFollowKeywordHighlighter.attributedText(
+                string: authorName,
+                baseAttributes: attributes,
+                rules: specialFollowRules
+            ))
+        }
+
+        if let lastActivity = lastActivityText(for: post) {
+            if result.length > 0 {
+                result.append(NSAttributedString(string: " · ", attributes: attributes))
+            }
+            result.append(NSAttributedString(string: lastActivity, attributes: attributes))
+        }
+
+        return result
+    }
+
+    static func statsAttributedText(
+        for post: PostSummary,
+        font: UIFont = PostListCellStyle.Typography.metadataFont,
+        showsViewCount: Bool = true
+    ) -> NSAttributedString {
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: UIColor.secondaryLabel
+        ]
+        let result = NSMutableAttributedString()
+
+        if showsViewCount {
+            result.append(metricAttributedText(
+                systemName: "eye",
+                value: post.viewCount,
+                font: font,
+                attributes: attributes,
+                compactLargeValues: true
+            ))
+            result.append(NSAttributedString(string: "  ", attributes: attributes))
+        }
+
+        result.append(metricAttributedText(
+            systemName: "bubble.left",
+            value: post.replyCount,
+            font: font,
+            attributes: attributes,
+            compactLargeValues: true
+        ))
+
+        return result
+    }
+
+    static func boardNameText(for post: PostSummary) -> String? {
+        guard let raw = post.nodeName?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        return raw
+    }
+
+    static func boardFont(for metadataFont: UIFont) -> UIFont {
+        UIFont.systemFont(ofSize: max(11, metadataFont.pointSize), weight: .medium)
+    }
+
     static func titleAttributedText(
         for post: PostSummary,
         isVisited: Bool = false,
@@ -158,7 +232,8 @@ enum PostSummaryText {
         systemName: String,
         value: Int,
         font: UIFont,
-        attributes: [NSAttributedString.Key: Any]
+        attributes: [NSAttributedString.Key: Any],
+        compactLargeValues: Bool = false
     ) -> NSAttributedString {
         let text = NSMutableAttributedString()
         appendSymbol(
@@ -170,7 +245,13 @@ enum PostSummaryText {
         if text.length > 0 {
             text.append(NSAttributedString(string: " ", attributes: attributes))
         }
-        text.append(NSAttributedString(string: "\(value)", attributes: attributes))
+        let valueText: String
+        if compactLargeValues, value >= 10_000 {
+            valueText = value.formatted(.number.notation(.compactName).precision(.fractionLength(0...1)))
+        } else {
+            valueText = "\(value)"
+        }
+        text.append(NSAttributedString(string: valueText, attributes: attributes))
         return text
     }
 
@@ -186,7 +267,7 @@ enum PostListCellStyle {
         static let metadataMaximumNumberOfLines: UInt = 1
         static let titlePointSize: CGFloat = 17
         static let metadataPointSize: CGFloat = 13
-        static let titleWeight = UIFont.Weight.medium
+        static let titleWeight = UIFont.Weight.regular
         static let metadataWeight = UIFont.Weight.regular
 
         static var titleFont: UIFont {

@@ -124,6 +124,9 @@ class SettingsViewController: UITableViewController {
         case showsViewCount
         case metadataSize
         case showsSeparator
+        case topBarOpacity
+        case bottomBarOpacity
+        case composeButtonOpacity
         case reset
     }
 
@@ -580,6 +583,51 @@ class SettingsViewController: UITableViewController {
                 action: #selector(homeShowSeparatorSwitchChanged(_:))
             )
 
+        case .topBarOpacity:
+            let cell = HomeCustomizationSliderCell(style: .default, reuseIdentifier: nil)
+            cell.configure(
+                title: "顶部栏透明度",
+                minimumValue: Float(HomePostLayoutStyle.minimumAlpha),
+                maximumValue: Float(HomePostLayoutStyle.maximumAlpha),
+                value: Float(style.topBarAlpha),
+                accessibilityIdentifier: "settings-home-customization-top-bar-opacity"
+            ) { [weak self] value in
+                guard let self else { return }
+                self.homeLayoutSettings.setTopBarAlpha(CGFloat(value))
+                self.refreshHomeCustomizationSummaryAndReset()
+            }
+            return cell
+
+        case .bottomBarOpacity:
+            let cell = HomeCustomizationSliderCell(style: .default, reuseIdentifier: nil)
+            cell.configure(
+                title: "底部栏透明度",
+                minimumValue: Float(HomePostLayoutStyle.minimumAlpha),
+                maximumValue: Float(HomePostLayoutStyle.maximumAlpha),
+                value: Float(style.bottomBarAlpha),
+                accessibilityIdentifier: "settings-home-customization-bottom-bar-opacity"
+            ) { [weak self] value in
+                guard let self else { return }
+                self.homeLayoutSettings.setBottomBarAlpha(CGFloat(value))
+                self.refreshHomeCustomizationSummaryAndReset()
+            }
+            return cell
+
+        case .composeButtonOpacity:
+            let cell = HomeCustomizationSliderCell(style: .default, reuseIdentifier: nil)
+            cell.configure(
+                title: "发帖按钮透明度",
+                minimumValue: Float(HomePostLayoutStyle.minimumAlpha),
+                maximumValue: Float(HomePostLayoutStyle.maximumAlpha),
+                value: Float(style.composeButtonAlpha),
+                accessibilityIdentifier: "settings-home-customization-compose-opacity"
+            ) { [weak self] value in
+                guard let self else { return }
+                self.homeLayoutSettings.setComposeButtonAlpha(CGFloat(value))
+                self.refreshHomeCustomizationSummaryAndReset()
+            }
+            return cell
+
         case .reset:
             let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
             let isDefault = homeLayoutSettings.isDefault
@@ -655,6 +703,18 @@ class SettingsViewController: UITableViewController {
         if includesTitleSize {
             rowsToReload.append(IndexPath(row: HomeCustomizationRow.titleSize.rawValue, section: section))
         }
+        UIView.performWithoutAnimation {
+            tableView.reloadRows(at: rowsToReload, with: .none)
+        }
+    }
+
+    private func refreshHomeCustomizationSummaryAndReset() {
+        guard isHomeCustomizationExpanded else { return }
+        let section = Section.homeCustomization.rawValue
+        let rowsToReload = [
+            IndexPath(row: HomeCustomizationRow.toggleHeader.rawValue, section: section),
+            IndexPath(row: HomeCustomizationRow.reset.rawValue, section: section)
+        ]
         UIView.performWithoutAnimation {
             tableView.reloadRows(at: rowsToReload, with: .none)
         }

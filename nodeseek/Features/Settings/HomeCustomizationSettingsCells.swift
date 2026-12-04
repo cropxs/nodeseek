@@ -31,6 +31,16 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
         return label
     }()
 
+    private let firstBoardLabel: UILabel = {
+        let label = UILabel()
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.65
+        label.numberOfLines = 1
+        return label
+    }()
+
     private let firstAvatarView: UIView = {
         let view = UIView()
         view.backgroundColor = .systemGray4
@@ -50,10 +60,26 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
         return label
     }()
 
+    private let firstStatsLabel: UILabel = {
+        let label = UILabel()
+        label.numberOfLines = 1
+        return label
+    }()
+
     private let separatorView: UIView = {
         let view = UIView()
         view.backgroundColor = .separator
         return view
+    }()
+
+    private let secondBoardLabel: UILabel = {
+        let label = UILabel()
+        label.textColor = .secondaryLabel
+        label.textAlignment = .center
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.65
+        label.numberOfLines = 1
+        return label
     }()
 
     private let secondAvatarView: UIView = {
@@ -72,6 +98,12 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
         let label = UILabel()
         label.numberOfLines = 1
         label.lineBreakMode = .byTruncatingTail
+        return label
+    }()
+
+    private let secondStatsLabel: UILabel = {
+        let label = UILabel()
+        label.numberOfLines = 1
         return label
     }()
 
@@ -141,9 +173,9 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
         contentView.addSubview(previewCardView)
 
         [
-            firstAvatarView, firstTitleLabel, firstMetadataLabel,
+            firstBoardLabel, firstAvatarView, firstTitleLabel, firstMetadataLabel, firstStatsLabel,
             separatorView,
-            secondAvatarView, secondTitleLabel, secondMetadataLabel
+            secondBoardLabel, secondAvatarView, secondTitleLabel, secondMetadataLabel, secondStatsLabel
         ].forEach { previewCardView.addSubview($0) }
 
         let cardHeight = previewCardView.heightAnchor.constraint(equalToConstant: 120)
@@ -182,14 +214,35 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
         let firstLayout = PostSummaryLayout.make(item: PostListItem(post: Self.samplePosts[0], isVisited: false), context: context)
         let secondLayout = PostSummaryLayout.make(item: PostListItem(post: Self.samplePosts[1], isVisited: true), context: context)
 
-        apply(layout: firstLayout, avatarView: firstAvatarView, titleLabel: firstTitleLabel, metadataLabel: firstMetadataLabel, yOffset: 0)
+        apply(
+            layout: firstLayout,
+            boardLabel: firstBoardLabel,
+            avatarView: firstAvatarView,
+            titleLabel: firstTitleLabel,
+            metadataLabel: firstMetadataLabel,
+            statsLabel: firstStatsLabel,
+            yOffset: 0
+        )
         let scale = max(1, context.displayScale)
         let separatorHeight = currentStyle.showsSeparator ? (1 / scale) : 0
         separatorView.isHidden = !currentStyle.showsSeparator
-        separatorView.frame = CGRect(x: 0, y: firstLayout.height, width: availableWidth, height: separatorHeight)
+        separatorView.frame = CGRect(
+            x: firstLayout.titleFrame.minX,
+            y: firstLayout.height,
+            width: availableWidth - firstLayout.titleFrame.minX,
+            height: separatorHeight
+        )
 
         let secondOffset = firstLayout.height + separatorHeight
-        apply(layout: secondLayout, avatarView: secondAvatarView, titleLabel: secondTitleLabel, metadataLabel: secondMetadataLabel, yOffset: secondOffset)
+        apply(
+            layout: secondLayout,
+            boardLabel: secondBoardLabel,
+            avatarView: secondAvatarView,
+            titleLabel: secondTitleLabel,
+            metadataLabel: secondMetadataLabel,
+            statsLabel: secondStatsLabel,
+            yOffset: secondOffset
+        )
 
         let totalHeight = secondOffset + secondLayout.height
         if abs((heightConstraint?.constant ?? 0) - totalHeight) > 0.5 {
@@ -199,15 +252,26 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
 
     private func apply(
         layout: PostSummaryLayout,
+        boardLabel: UILabel,
         avatarView: UIView,
         titleLabel: UILabel,
         metadataLabel: UILabel,
+        statsLabel: UILabel,
         yOffset: CGFloat
     ) {
+        if let boardText = layout.boardText, let boardFrame = layout.boardFrame {
+            boardLabel.isHidden = false
+            boardLabel.font = layout.boardFont
+            boardLabel.text = boardText
+            boardLabel.frame = boardFrame.offsetBy(dx: 0, dy: yOffset)
+        } else {
+            boardLabel.isHidden = true
+            boardLabel.text = nil
+        }
         if let avatarFrame = layout.avatarFrame {
             avatarView.isHidden = false
             avatarView.frame = avatarFrame.offsetBy(dx: 0, dy: yOffset)
-            avatarView.layer.cornerRadius = currentStyle.density.avatarCornerRadius
+            avatarView.layer.cornerRadius = currentStyle.density.miniAvatarCornerRadius
             avatarView.layer.masksToBounds = true
         } else {
             avatarView.isHidden = true
@@ -218,6 +282,9 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
 
         metadataLabel.attributedText = layout.metadata
         metadataLabel.frame = layout.metadataFrame.offsetBy(dx: 0, dy: yOffset)
+
+        statsLabel.attributedText = layout.stats
+        statsLabel.frame = layout.statsFrame.offsetBy(dx: 0, dy: yOffset)
     }
 }
 
@@ -365,5 +432,88 @@ final class HomeCustomizationStepperCell: UITableViewCell {
 
     @objc private func stepperChanged() {
         onValueChanged?(stepper.value)
+    }
+}
+
+final class HomeCustomizationSliderCell: UITableViewCell {
+    private let titleLabel: UILabel = {
+        let label = UILabel()
+        label.font = .preferredFont(forTextStyle: .body)
+        label.textColor = ReadingColors.text
+        return label
+    }()
+
+    private let valueLabel: UILabel = {
+        let label = UILabel()
+        label.font = .monospacedDigitSystemFont(ofSize: 15, weight: .regular)
+        label.textColor = .secondaryLabel
+        label.textAlignment = .right
+        return label
+    }()
+
+    private let slider: UISlider = {
+        let slider = UISlider()
+        slider.isContinuous = true
+        return slider
+    }()
+
+    private var onValueChanged: ((Float) -> Void)?
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        setupUI()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func configure(
+        title: String,
+        minimumValue: Float,
+        maximumValue: Float,
+        value: Float,
+        accessibilityIdentifier: String,
+        onValueChanged: @escaping (Float) -> Void
+    ) {
+        titleLabel.text = title
+        slider.minimumValue = minimumValue
+        slider.maximumValue = maximumValue
+        slider.value = value
+        valueLabel.text = Self.percentText(for: value)
+        self.onValueChanged = onValueChanged
+        self.accessibilityIdentifier = accessibilityIdentifier
+        slider.accessibilityIdentifier = "\(accessibilityIdentifier)-slider"
+    }
+
+    private func setupUI() {
+        selectionStyle = .none
+        let topRow = UIStackView(arrangedSubviews: [titleLabel, valueLabel])
+        topRow.axis = .horizontal
+        topRow.alignment = .center
+        topRow.spacing = 8
+
+        let container = UIStackView(arrangedSubviews: [topRow, slider])
+        container.axis = .vertical
+        container.spacing = 6
+        container.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(container)
+
+        NSLayoutConstraint.activate([
+            container.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 10),
+            container.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -10),
+            container.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            container.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16)
+        ])
+        slider.addTarget(self, action: #selector(sliderChanged), for: .valueChanged)
+    }
+
+    @objc private func sliderChanged() {
+        valueLabel.text = Self.percentText(for: slider.value)
+        onValueChanged?(slider.value)
+    }
+
+    private static func percentText(for value: Float) -> String {
+        "\(Int((value * 100).rounded()))%"
     }
 }

@@ -20,6 +20,7 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     private let visitedStore: VisitedPostStoreProtocol
     private var unreadCountObserver: NSObjectProtocol?
     private var tabItemsObserver: NSObjectProtocol?
+    private var homeLayoutObserver: NSObjectProtocol?
     private var latestUnreadCount: NodeSeekNotificationUnreadCount?
     /// 已建好的 Tab 根页面，底部栏调整时复用，避免正在看的页面被重建。
     private var rootViewControllersByItem: [MainTabItem: UIViewController] = [:]
@@ -52,6 +53,9 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         if let tabItemsObserver {
             NotificationCenter.default.removeObserver(tabItemsObserver)
         }
+        if let homeLayoutObserver {
+            NotificationCenter.default.removeObserver(homeLayoutObserver)
+        }
     }
 
     override func viewDidLoad() {
@@ -78,6 +82,14 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
         )
         SeekMailUnreadMonitor.shared.start()
         applyMailUnreadCount()
+        applyBarOpacitySettings()
+        homeLayoutObserver = NotificationCenter.default.addObserver(
+            forName: HomePostLayoutSettings.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.applyBarOpacitySettings()
+        }
     }
 
     /// 竖排 Tab 栏（iPhone Duo 外屏等）不认 tabBar.tintColor，选中项会变成默认蓝色，只能从根视图继承。
@@ -106,6 +118,13 @@ final class MainTabBarController: UITabBarController, UITabBarControllerDelegate
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         syncNavigationItemWithSelectedTab()
+        applyBarOpacitySettings()
+    }
+
+    private func applyBarOpacitySettings() {
+        let style = HomePostLayoutSettings.shared.currentStyle
+        tabBar.alpha = style.bottomBarAlpha
+        navigationController?.navigationBar.alpha = style.topBarAlpha
     }
 
     func select(_ item: MainTabItem) {

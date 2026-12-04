@@ -129,6 +129,13 @@ final class HotListViewController: UIViewController, TabReselectHandling {
         pageViewController.didMove(toParent: self)
         pageViewController.dataSource = self
         pageViewController.delegate = self
+        for subview in pageViewController.view.subviews {
+            guard let scrollView = subview as? UIScrollView else { continue }
+            scrollView.showsHorizontalScrollIndicator = false
+            scrollView.showsVerticalScrollIndicator = false
+            scrollView.alwaysBounceVertical = false
+            scrollView.contentInsetAdjustmentBehavior = .never
+        }
         if let first = pages[selectedKind] {
             pageViewController.setViewControllers([first], direction: .forward, animated: false)
         }

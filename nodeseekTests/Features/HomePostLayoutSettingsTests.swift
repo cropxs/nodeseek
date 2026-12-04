@@ -31,6 +31,9 @@ struct HomePostLayoutSettingsTests {
         settings.setShowsViewCount(false)
         settings.setMetadataSize(.small)
         settings.setShowsSeparator(false)
+        settings.setTopBarAlpha(0.55)
+        settings.setBottomBarAlpha(0.7)
+        settings.setComposeButtonAlpha(0.4)
 
         let reloaded = HomePostLayoutSettings(userDefaults: defaults)
         #expect(!reloaded.isDefault)
@@ -43,10 +46,18 @@ struct HomePostLayoutSettingsTests {
         #expect(reloaded.currentStyle.showsViewCount == false)
         #expect(reloaded.currentStyle.metadataSize == .small)
         #expect(reloaded.currentStyle.showsSeparator == false)
+        #expect(abs(reloaded.currentStyle.topBarAlpha - 0.55) < 0.01)
+        #expect(abs(reloaded.currentStyle.bottomBarAlpha - 0.70) < 0.01)
+        #expect(abs(reloaded.currentStyle.composeButtonAlpha - 0.40) < 0.01)
+        #expect(reloaded.currentStyle.titleWeight == .bold)
 
         reloaded.reset()
         #expect(reloaded.isDefault)
         #expect(reloaded.currentStyle == .default)
+        #expect(reloaded.currentStyle.titleWeight == .regular)
+        #expect(reloaded.currentStyle.topBarAlpha == 1.0)
+        #expect(reloaded.currentStyle.bottomBarAlpha == 1.0)
+        #expect(reloaded.currentStyle.composeButtonAlpha == 1.0)
     }
 
     @Test func compactLayoutWithHiddenAvatarAndLineLimitReducesRowHeight() {
@@ -110,7 +121,7 @@ struct HomePostLayoutSettingsTests {
             controller.tableView,
             didSelectRowAt: IndexPath(row: 0, section: 1)
         )
-        #expect(controller.tableView.numberOfRows(inSection: 1) == 12)
+        #expect(controller.tableView.numberOfRows(inSection: 1) == 15)
 
         controller.tableView.delegate?.tableView?(
             controller.tableView,

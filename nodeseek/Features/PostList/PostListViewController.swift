@@ -58,6 +58,7 @@ class PostListViewController: UIViewController {
     private var notificationReadStateObserver: NSObjectProtocol?
     private var notificationUnreadCountObserver: NSObjectProtocol?
     private var appForegroundObserver: NSObjectProtocol?
+    private var homeLayoutObserver: NSObjectProtocol?
     private var tabScrollTrailingToSafeAreaConstraint: NSLayoutConstraint?
     private var tabScrollTrailingToSearchButtonConstraint: NSLayoutConstraint?
     var isSortToggleExpanded = false
@@ -203,6 +204,8 @@ class PostListViewController: UIViewController {
     private let tabScrollView: UIScrollView = {
         let scrollView = UIScrollView()
         scrollView.showsHorizontalScrollIndicator = false
+        scrollView.showsVerticalScrollIndicator = false
+        scrollView.alwaysBounceVertical = false
         scrollView.accessibilityIdentifier = "post-list-tab-scroll-view"
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         return scrollView
@@ -275,6 +278,9 @@ class PostListViewController: UIViewController {
         }
         if let appForegroundObserver {
             NotificationCenter.default.removeObserver(appForegroundObserver)
+        }
+        if let homeLayoutObserver {
+            NotificationCenter.default.removeObserver(homeLayoutObserver)
         }
     }
     
@@ -452,9 +458,12 @@ class PostListViewController: UIViewController {
         observeNotificationReadState()
         observeNotificationUnreadCount()
         observeAppForeground()
+        observeHomeLayoutSettings()
+        configureBarOpacityHandlers()
         sortToggleButton.apply(sortMode: currentSortMode, expanded: false)
         applySortToggleVisibility()
         applySearchEntryVisibility(animated: false)
+        applyBarOpacitySettings()
     }
     
     // MARK: - Actions
@@ -629,7 +638,44 @@ class PostListViewController: UIViewController {
         topSearchGradientView.updateColors()
         applySelectedCategory(selectedCategory, syncPage: false, pageAnimated: false)
         sortToggleButton.apply(sortMode: currentSortMode, expanded: isSortToggleExpanded)
+        applyBarOpacitySettings()
         pageContainerViewController.refreshVisibleAppearanceForCurrentTraits()
+    }
+
+    private func observeHomeLayoutSettings() {
+        guard homeLayoutObserver == nil else { return }
+        homeLayoutObserver = NotificationCenter.default.addObserver(
+            forName: HomePostLayoutSettings.didChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.applyBarOpacitySettings()
+        }
+    }
+
+    private func configureBarOpacityHandlers() {
+        compactTopButton.configurationUpdateHandler = { updateButton in
+            let alpha = HomePostLayoutSettings.shared.currentStyle.topBarAlpha
+            updateButton.alpha = updateButton.isHighlighted ? alpha * 0.72 : alpha
+        }
+        topSearchButton.configurationUpdateHandler = { [weak self] updateButton in
+            guard let self else { return }
+            let showsEntry = self.searchEntrySettings.showsTopSearchEntry
+            let baseAlpha = showsEntry ? HomePostLayoutSettings.shared.currentStyle.topBarAlpha : 0
+            updateButton.alpha = updateButton.isHighlighted ? baseAlpha * 0.72 : baseAlpha
+        }
+    }
+
+    private func applyBarOpacitySettings() {
+        let style = HomePostLayoutSettings.shared.currentStyle
+        let topBarAlpha = style.topBarAlpha
+        tabScrollView.alpha = topBarAlpha
+        compactTopButton.setNeedsUpdateConfiguration()
+        topSearchButton.setNeedsUpdateConfiguration()
+        topSearchGradientView.alpha = searchEntrySettings.showsTopSearchEntry ? topBarAlpha : 0
+        if !isComposeButtonHidden {
+            composeButton.alpha = style.composeButtonAlpha
+        }
     }
 
     private func observeSearchEntrySettings() {
@@ -692,8 +738,10 @@ class PostListViewController: UIViewController {
         tabScrollView.scrollIndicatorInsets.right = tabScrollView.contentInset.right
 
         let animations = { [weak self] in
-            self?.topSearchButton.alpha = showsEntry ? 1 : 0
-            self?.topSearchGradientView.alpha = showsEntry ? 1 : 0
+            guard let self else { return }
+            let topBarAlpha = HomePostLayoutSettings.shared.currentStyle.topBarAlpha
+            self.topSearchButton.alpha = showsEntry ? topBarAlpha : 0
+            self.topSearchGradientView.alpha = showsEntry ? topBarAlpha : 0
         }
         guard animated else {
             animations()
@@ -791,7 +839,8 @@ class PostListViewController: UIViewController {
         isComposeButtonHidden = hidden
         composeButton.isUserInteractionEnabled = !hidden
         let animations = { [composeButton] in
-            composeButton.alpha = hidden ? 0 : 1
+            let visibleAlpha = HomePostLayoutSettings.shared.currentStyle.composeButtonAlpha
+            composeButton.alpha = hidden ? 0 : visibleAlpha
             composeButton.transform = hidden
                 ? CGAffineTransform(translationX: 0, y: 24).scaledBy(x: 0.6, y: 0.6)
                 : .identity
