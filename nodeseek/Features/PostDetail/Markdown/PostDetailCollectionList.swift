@@ -548,11 +548,6 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         (cell as? DetailFloorListCell)?.refreshPlayback()
     }
 
-    func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
-        maxBottomOvershoot = 0
-        isDraggingForPullUp = true
-    }
-
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         if !queuedRows.isEmpty || refreshQueuedBanner {
             DispatchQueue.main.async { [weak self] in self?.flushAppendIfPossible() }
@@ -728,6 +723,8 @@ extension PostDetailCollectionList {
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         pendingAnchorKey = nil
         userScrollInProgress = true
+        maxBottomOvershoot = 0
+        isDraggingForPullUp = true
         if retryOnNextDrag { resetPagination() }
     }
 

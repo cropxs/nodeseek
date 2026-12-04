@@ -80,12 +80,12 @@ final class NodeSeekAuthorRankClient: PostAuthorRankLoading, PostFloorAuthorRank
         session: URLSession,
         baseURL: URL = NodeSeekSite.baseURL,
         cookieSession: NodeSeekCookieSessionManaging? = nil,
-        rankCache: AuthorRankMemoryCache = .shared
+        rankCache: AuthorRankMemoryCache? = nil
     ) {
         self.session = session
         self.baseURL = baseURL
         self.cookieSession = cookieSession
-        self.rankCache = rankCache
+        self.rankCache = rankCache ?? .shared
     }
 
     nonisolated static func extractAuthorID(from profileURL: URL?) -> Int? {
