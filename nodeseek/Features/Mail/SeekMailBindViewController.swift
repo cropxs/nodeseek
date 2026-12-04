@@ -67,7 +67,7 @@ final class SeekMailBindViewController: UIViewController, UITextFieldDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         keyboardDismissCoordinator = KeyboardDismissCoordinator(rootView: view, backgrounds: [view, scrollView, contentStack])
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         setupContent()
         setupBottomBar()
         showError(initialErrorMessage)
@@ -324,7 +324,7 @@ final class SeekMailBindViewController: UIViewController, UITextFieldDelegate {
 
     private static func makeCard(containing content: UIView, insets: UIEdgeInsets) -> UIView {
         let card = UIView()
-        card.backgroundColor = .secondarySystemGroupedBackground
+        card.backgroundColor = ReadingColors.secondaryGroupedBackground
         card.layer.cornerRadius = 14
         card.layer.cornerCurve = .continuous
         content.translatesAutoresizingMaskIntoConstraints = false

@@ -21,7 +21,7 @@ final class SpecialFollowKeywordsViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         title = "特别关注"
         tableView.accessibilityIdentifier = "special-follow-keywords-table-view"
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "SpecialFollowKeywordCell")

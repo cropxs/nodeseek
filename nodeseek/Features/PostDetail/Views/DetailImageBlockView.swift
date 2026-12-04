@@ -85,7 +85,7 @@ final class DetailImageBlockView: UIView {
     private func configureView() {
         backgroundColor = .clear
         clipsToBounds = true
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = ReadingColors.secondaryBackground
         imageView.clipsToBounds = true
         imageView.isUserInteractionEnabled = true
         imageView.accessibilityLabel = imageBlock.altText

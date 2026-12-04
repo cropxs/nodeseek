@@ -26,8 +26,8 @@ final class NotificationMentionCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .default
-        backgroundColor = UIColor.systemBackground
-        contentView.backgroundColor = UIColor.systemBackground
+        backgroundColor = ReadingColors.background
+        contentView.backgroundColor = ReadingColors.background
         setupUI()
     }
 
@@ -207,8 +207,8 @@ final class NotificationMessageCell: UITableViewCell {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         accessoryType = .disclosureIndicator
         selectionStyle = .default
-        backgroundColor = UIColor.systemBackground
-        contentView.backgroundColor = UIColor.systemBackground
+        backgroundColor = ReadingColors.background
+        contentView.backgroundColor = ReadingColors.background
         setupUI()
     }
 

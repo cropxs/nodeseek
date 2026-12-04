@@ -62,7 +62,7 @@ final class SeekMailComposeViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         keyboardDismissCoordinator = KeyboardDismissCoordinator(rootView: view, backgrounds: [view, scrollView])
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
             self?.cancelTapped()
         })

@@ -14,7 +14,7 @@ final class LoginWebViewController: BaseWebViewController {
 
     private let hintContainerView: UIView = {
         let view = UIView()
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = ReadingColors.secondaryBackground
         view.layer.cornerRadius = 12
         view.layer.cornerCurve = .continuous
         view.layer.borderWidth = 0.5

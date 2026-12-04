@@ -12,7 +12,7 @@ final class LogFileViewController: UIViewController {
         let textView = UITextView()
         textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         textView.textColor = ReadingColors.text
-        textView.backgroundColor = UIColor.systemBackground
+        textView.backgroundColor = ReadingColors.background
         textView.isEditable = false
         textView.isSelectable = true
         textView.alwaysBounceVertical = true
@@ -25,7 +25,7 @@ final class LogFileViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "文件日志"
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItems = [
             makeBarButton(

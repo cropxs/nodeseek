@@ -80,7 +80,7 @@ final class UserCollectionsViewController: UIViewController {
     }
 
     private func setupUI() {
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         tableView.dataSource = self
         tableView.delegate = self
         tableView.estimatedRowHeight = 68
@@ -94,7 +94,7 @@ final class UserCollectionsViewController: UIViewController {
         tableView.separatorStyle = .none
         tableView.tableHeaderView = UIView(frame: CGRect(x: 0, y: 0, width: 1, height: 6))
         tableView.tableFooterView = footerView
-        tableView.backgroundColor = .systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         refreshControl.addTarget(self, action: #selector(refreshTriggered), for: .valueChanged)
         tableView.refreshControl = refreshControl
         tableView.translatesAutoresizingMaskIntoConstraints = false

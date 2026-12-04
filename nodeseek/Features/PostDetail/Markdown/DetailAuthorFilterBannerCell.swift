@@ -10,8 +10,8 @@ final class DetailAuthorFilterBannerCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = .systemBackground
-        card.backgroundColor = .secondarySystemBackground
+        contentView.backgroundColor = ReadingColors.background
+        card.backgroundColor = ReadingColors.secondaryBackground
         card.layer.cornerRadius = 8
         card.spacing = 10
         card.alignment = .center

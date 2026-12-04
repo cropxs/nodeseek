@@ -230,6 +230,46 @@ struct PostListInteractorTests {
         defaults.set("unknown", forKey: "sort")
         #expect(store.sortMode == .replyTime)
     }
+
+    @Test func hidePinnedSettingFiltersPinnedPostsAndUpdatesLiveOnToggle() throws {
+        let suiteName = "PostListHidePinnedTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let hidePinnedSettings = PostListHidePinnedSettings(userDefaults: defaults, storageKey: "hidePinned")
+        #expect(!hidePinnedSettings.hidesPinnedPosts)
+
+        let interactor = SpyPostListHostInteractor()
+        let view = SpyPostListHostView()
+        let presenter = PostListHostPresenter(
+            category: .all,
+            interactor: interactor,
+            visitedStore: EmptyVisitedPostStore(),
+            sortPreferenceStore: InMemoryPostListSortPreferenceStore(),
+            hidePinnedSettings: hidePinnedSettings
+        )
+        presenter.setView(view)
+        presenter.viewDidLoad()
+        let generation = interactor.loadedGenerations.last!
+
+        let pinned = makePost(id: "pinned-1", isPinned: true)
+        let normal1 = makePost(id: "normal-1", isPinned: false)
+        presenter.didLoadPosts([pinned, normal1], category: .all, sortMode: .replyTime, generation: generation)
+        #expect(view.lastItems?.map(\.post.id) == ["pinned-1", "normal-1"])
+
+        // 打开开关后实时隐藏已加载的置顶帖
+        hidePinnedSettings.setHidesPinnedPosts(true)
+        #expect(view.lastItems?.map(\.post.id) == ["normal-1"])
+
+        // 翻页加载的置顶帖同样被过滤，且普通帖去重保留
+        let pinned2 = makePost(id: "pinned-2", isPinned: true)
+        let normal2 = makePost(id: "normal-2", isPinned: false)
+        presenter.didLoadMorePosts([pinned2, normal1, normal2], page: 2, category: .all, sortMode: .replyTime, generation: generation)
+        #expect(view.lastItems?.map(\.post.id) == ["normal-1", "normal-2"])
+
+        // 关闭开关后恢复显示所有置顶帖
+        hidePinnedSettings.setHidesPinnedPosts(false)
+        #expect(view.lastItems?.map(\.post.id) == ["pinned-1", "normal-1", "pinned-2", "normal-2"])
+    }
 }
 
 @MainActor
@@ -248,7 +288,7 @@ private func makeHostPresenter(
     return presenter
 }
 
-private func makePost(id: String) -> PostSummary {
+private func makePost(id: String, isPinned: Bool = false) -> PostSummary {
     PostSummary(
         id: id,
         title: "标题",
@@ -256,7 +296,8 @@ private func makePost(id: String) -> PostSummary {
         authorName: "mist",
         nodeName: "Dev",
         replyCount: 0,
-        lastActivityText: "刚刚"
+        lastActivityText: "刚刚",
+        isPinned: isPinned
     )
 }
 

@@ -38,8 +38,8 @@ final class UserStardustViewController: UIViewController, UITableViewDataSource,
         appearance.titleTextAttributes = [.foregroundColor: ReadingColors.text]
         navigationItem.standardAppearance = appearance
         navigationItem.scrollEdgeAppearance = appearance
-        view.backgroundColor = UIColor.systemGroupedBackground
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         tableView.accessibilityIdentifier = "stardust-list"
         tableView.dataSource = self
         tableView.delegate = self

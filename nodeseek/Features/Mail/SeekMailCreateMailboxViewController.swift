@@ -48,7 +48,7 @@ final class SeekMailCreateMailboxViewController: UIViewController, UITextFieldDe
     override func viewDidLoad() {
         super.viewDidLoad()
         keyboardDismissCoordinator = KeyboardDismissCoordinator(rootView: view, backgrounds: [view])
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in
             self?.dismiss(animated: true)
         })
@@ -117,7 +117,7 @@ final class SeekMailCreateMailboxViewController: UIViewController, UITextFieldDe
         }, for: .valueChanged)
 
         let card = UIView()
-        card.backgroundColor = .secondarySystemGroupedBackground
+        card.backgroundColor = ReadingColors.secondaryGroupedBackground
         card.layer.cornerRadius = 12
         card.layer.cornerCurve = .continuous
         prefixField.translatesAutoresizingMaskIntoConstraints = false

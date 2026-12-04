@@ -34,7 +34,7 @@ final class NewDiscussionFormatPanelView: UIInputView {
     }
 
     private func setupUI() {
-        backgroundColor = .secondarySystemBackground
+        backgroundColor = ReadingColors.secondaryBackground
         heightConstraint.isActive = true
 
         let paragraphButton = makeButton(title: "正文", snippet: .paragraph)
@@ -105,7 +105,7 @@ final class NewDiscussionFormatPanelView: UIInputView {
         button.configurationUpdateHandler = { button in
             var updated = button.configuration
             updated?.baseForegroundColor = button.isSelected ? .systemBackground : .label
-            updated?.background.backgroundColor = button.isSelected ? .label : .tertiarySystemBackground
+            updated?.background.backgroundColor = button.isSelected ? .label : ReadingColors.tertiaryBackground
             button.configuration = updated
         }
         button.accessibilityLabel = accessibility ?? title

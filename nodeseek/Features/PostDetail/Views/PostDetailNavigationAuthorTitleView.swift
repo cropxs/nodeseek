@@ -16,7 +16,7 @@ final class PostDetailNavigationAuthorTitleView: UIView {
         let imageView = UIImageView(image: UIImage(systemName: "person.crop.square.fill"))
         imageView.contentMode = .scaleAspectFill
         imageView.tintColor = .tertiaryLabel
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = ReadingColors.secondaryBackground
         imageView.layer.cornerRadius = 6
         imageView.layer.cornerCurve = .continuous
         imageView.clipsToBounds = true

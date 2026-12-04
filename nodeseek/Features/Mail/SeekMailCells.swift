@@ -266,7 +266,7 @@ final class SeekMailCodeCell: UITableViewCell {
         selectionStyle = .none
         backgroundColor = .clear
         let card = UIView()
-        card.backgroundColor = .secondarySystemBackground
+        card.backgroundColor = ReadingColors.secondaryBackground
         card.layer.cornerRadius = 12
         card.layer.cornerCurve = .continuous
         card.translatesAutoresizingMaskIntoConstraints = false

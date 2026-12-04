@@ -12,7 +12,7 @@ final class DetailVoteView: UIView {
         model = VoteViewModel(id: id, service: service ?? NodeSeekVoteService.shared)
         self.onHeightChanged = onHeightChanged
         super.init(frame: .zero)
-        backgroundColor = .secondarySystemBackground
+        backgroundColor = ReadingColors.secondaryBackground
         layer.cornerRadius = 10
         clipsToBounds = true
         stack.axis = .vertical

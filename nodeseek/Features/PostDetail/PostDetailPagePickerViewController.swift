@@ -71,7 +71,7 @@ final class PostDetailPagePickerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         configureLabels()
         configureQuickButtons()
         configureCollectionView()
@@ -111,7 +111,7 @@ final class PostDetailPagePickerViewController: UIViewController {
         var configuration = UIButton.Configuration.bordered()
         configuration.title = title
         configuration.baseForegroundColor = .label
-        configuration.baseBackgroundColor = .secondarySystemBackground
+        configuration.baseBackgroundColor = ReadingColors.secondaryBackground
         configuration.cornerStyle = .medium
         button.configuration = configuration
         button.addAction(UIAction { [weak self] _ in
@@ -257,7 +257,7 @@ private final class PageCell: UICollectionViewCell {
     func configure(page: Int, isCurrent: Bool, isLoaded: Bool) {
         label.text = "\(page)"
         label.font = .monospacedDigitSystemFont(ofSize: 15, weight: isCurrent ? .semibold : .medium)
-        contentView.backgroundColor = isCurrent ? .systemGray3 : .secondarySystemBackground
+        contentView.backgroundColor = isCurrent ? .systemGray3 : ReadingColors.secondaryBackground
         loadedDot.backgroundColor = isCurrent ? .label : .secondaryLabel
         loadedDot.isHidden = isLoaded == false
         accessibilityLabel = isCurrent ? "第 \(page) 页，当前页" : "第 \(page) 页"

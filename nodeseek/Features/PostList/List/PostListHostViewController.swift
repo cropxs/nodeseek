@@ -33,7 +33,7 @@ final class PostListHostViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         listView.delegate = self
         listView.onOpenAuthorPreview = { [weak self] profile in
             self?.navigationController?.pushViewController(profile, animated: true)

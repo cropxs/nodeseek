@@ -13,10 +13,13 @@ final class PostListHostPresenter: PostListHostPresenterProtocol {
     private let interactor: PostListHostInteractorInput
     private let visitedStore: VisitedPostStoreProtocol
     private let sortPreferenceStore: PostListSortPreferenceStoring
+    private let hidePinnedSettings: PostListHidePinnedSettings
     private var requestGeneration = 0
     private var sortMode: PostListSortMode
+    private var rawPosts: [PostSummary] = []
     private var items: [PostListItem] = []
     private var loadedIDs: Set<String> = []
+    private var hidePinnedObserver: NSObjectProtocol?
     private var nextPage: Int = 2
     private var hasMorePages = true
     private var hasLoadedFirstPage = false
@@ -30,14 +33,31 @@ final class PostListHostPresenter: PostListHostPresenterProtocol {
         category: PostListCategoryItem,
         interactor: PostListHostInteractorInput,
         visitedStore: VisitedPostStoreProtocol,
-        sortPreferenceStore: PostListSortPreferenceStoring = PostListSortPreferenceStore.shared
+        sortPreferenceStore: PostListSortPreferenceStoring = PostListSortPreferenceStore.shared,
+        hidePinnedSettings: PostListHidePinnedSettings = .shared
     ) {
         self.category = category
         self.interactor = interactor
         self.visitedStore = visitedStore
         self.sortPreferenceStore = sortPreferenceStore
+        self.hidePinnedSettings = hidePinnedSettings
         self.sortMode = sortPreferenceStore.sortMode
         self.interactor.presenter = self
+        self.hidePinnedObserver = NotificationCenter.default.addObserver(
+            forName: PostListHidePinnedSettings.didChangeNotification,
+            object: hidePinnedSettings,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.reapplyPinnedFilter()
+            }
+        }
+    }
+
+    deinit {
+        if let hidePinnedObserver {
+            NotificationCenter.default.removeObserver(hidePinnedObserver)
+        }
     }
 
     func setView(_ view: PostListHostViewProtocol) {
@@ -121,7 +141,8 @@ extension PostListHostPresenter: PostListHostInteractorOutput {
         guard generation == requestGeneration else { return }
         guard category == self.category else { return }
         guard sortMode == self.sortMode else { return }
-        items = postItems(for: posts)
+        rawPosts = posts
+        items = postItems(for: visiblePosts(from: posts))
         loadedIDs = Set(posts.map(\.id))
         hasMorePages = !posts.isEmpty
         nextPage = 2
@@ -160,6 +181,8 @@ extension PostListHostPresenter: PostListHostInteractorOutput {
         nextPage = page + 1
         var appended = false
         for post in posts where loadedIDs.insert(post.id).inserted {
+            rawPosts.append(post)
+            guard !hidePinnedSettings.hidesPinnedPosts || !post.isPinned else { continue }
             items.append(PostListItem(post: post, isVisited: visitedStore.isVisited(postID: post.id)))
             appended = true
         }
@@ -209,6 +232,7 @@ private extension PostListHostPresenter {
         requestGeneration += 1
         // 切换排序等会丢弃进行中的刷新结果，加载提示要一起收起
         finishTabReselectRefresh(failureMessage: nil)
+        rawPosts = []
         items = []
         loadedIDs = []
         nextPage = 2
@@ -271,6 +295,18 @@ private extension PostListHostPresenter {
         )
         view?.showLoadingMore()
         interactor.loadMorePosts(page: nextPage, category: category, sortMode: sortMode, generation: requestGeneration)
+    }
+
+    func reapplyPinnedFilter() {
+        guard hasLoadedFirstPage else { return }
+        let updated = postItems(for: visiblePosts(from: rawPosts))
+        guard updated != items else { return }
+        items = updated
+        view?.setItems(items)
+    }
+
+    func visiblePosts(from posts: [PostSummary]) -> [PostSummary] {
+        hidePinnedSettings.hidesPinnedPosts ? posts.filter { !$0.isPinned } : posts
     }
 
     func postItems(for posts: [PostSummary]) -> [PostListItem] {

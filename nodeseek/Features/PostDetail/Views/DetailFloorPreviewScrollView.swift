@@ -36,7 +36,7 @@ final class DetailFloorPreviewScrollView: UIScrollView, UIScrollViewDelegate {
     override init(frame: CGRect) {
         super.init(frame: frame)
         delegate = self
-        backgroundColor = .systemBackground
+        backgroundColor = ReadingColors.background
         floor.body.scalesPreviewText = true
         floor.body.viewport = self
         floor.body.imageSize = { [weak self] in self?.imageSizes[$0] }

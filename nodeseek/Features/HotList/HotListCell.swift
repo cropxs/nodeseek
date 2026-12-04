@@ -39,7 +39,7 @@ final class HotListCell: UITableViewCell {
     private let avatarImageView: UIImageView = {
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFill
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = ReadingColors.secondaryBackground
         imageView.tintColor = .tertiaryLabel
         imageView.clipsToBounds = true
         imageView.layer.cornerRadius = 4
@@ -88,7 +88,7 @@ final class HotListCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundColor = .systemBackground
+        backgroundColor = ReadingColors.background
         contentView.addSubview(rankLabel)
         contentView.addSubview(contentStack)
         separatorInset = UIEdgeInsets(top: 0, left: Layout.horizontalInset + Layout.rankWidth + 8, bottom: 0, right: 0)

@@ -21,7 +21,7 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
 
     private let hintContainerView: UIView = {
         let view = UIView()
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = ReadingColors.secondaryBackground
         view.layer.cornerRadius = 12
         view.layer.cornerCurve = .continuous
         view.layer.borderWidth = 0.5
@@ -89,7 +89,7 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         configureNavigationItems()
         configureLayout()
         loadLoginPage()
@@ -134,7 +134,7 @@ final class AddAccountWebViewController: UIViewController, WKNavigationDelegate,
     private func configureLayout() {
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.scrollView.backgroundColor = .systemBackground
+        webView.scrollView.backgroundColor = ReadingColors.background
         webView.translatesAutoresizingMaskIntoConstraints = false
         loadingIndicator.hidesWhenStopped = true
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false

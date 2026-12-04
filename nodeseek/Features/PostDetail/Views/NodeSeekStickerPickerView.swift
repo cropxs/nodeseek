@@ -65,7 +65,7 @@ final class NodeSeekStickerPickerView: UIView {
     }
 
     private func setupUI() {
-        backgroundColor = .secondarySystemBackground
+        backgroundColor = ReadingColors.secondaryBackground
         layer.cornerRadius = 14
         layer.cornerCurve = .continuous
         clipsToBounds = true
@@ -178,7 +178,7 @@ private final class StickerCell: UICollectionViewCell {
     }
 
     private func setupUI() {
-        contentView.backgroundColor = .tertiarySystemBackground
+        contentView.backgroundColor = ReadingColors.tertiaryBackground
         contentView.layer.cornerRadius = 8
         contentView.layer.cornerCurve = .continuous
         contentView.clipsToBounds = true

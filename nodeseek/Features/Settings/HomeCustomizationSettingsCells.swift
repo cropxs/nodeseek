@@ -12,7 +12,7 @@ final class HomeCustomizationPreviewCell: UITableViewCell {
 
     private let previewCardView: UIView = {
         let view = UIView()
-        view.backgroundColor = .secondarySystemGroupedBackground
+        view.backgroundColor = ReadingColors.secondaryGroupedBackground
         view.layer.cornerRadius = 10
         view.layer.cornerCurve = .continuous
         view.layer.borderWidth = 0.5

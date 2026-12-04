@@ -84,7 +84,7 @@ final class LayoutChooserViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor.systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         view.accessibilityIdentifier = "layout-chooser"
         setupUI()
         applySelection()
@@ -324,7 +324,7 @@ final class LayoutOptionCard: UIControl {
         accessibilityLabel = "\(layout.title)，\(layout.subtitle.replacingOccurrences(of: "\n", with: ""))"
         accessibilityTraits = .button
 
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = ReadingColors.secondaryGroupedBackground
         layer.cornerRadius = 18
         layer.cornerCurve = .continuous
         layer.borderWidth = 2
@@ -415,7 +415,7 @@ final class TabItemsSummaryRow: UIControl {
         accessibilityIdentifier = "layout-tab-items-row"
         isAccessibilityElement = true
         accessibilityTraits = .button
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = ReadingColors.secondaryGroupedBackground
         layer.cornerRadius = 12
         layer.cornerCurve = .continuous
 
@@ -459,7 +459,7 @@ final class TabItemsSummaryRow: UIControl {
     }
 
     override var isHighlighted: Bool {
-        didSet { backgroundColor = isHighlighted ? .systemFill : .secondarySystemGroupedBackground }
+        didSet { backgroundColor = isHighlighted ? .systemFill : ReadingColors.secondaryGroupedBackground }
     }
 
     func setSummary(_ summary: String) {

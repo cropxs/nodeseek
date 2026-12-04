@@ -59,7 +59,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         super.init()
         // 文字颜色在排版时按外观定好；中途切换外观不会触发页面布局回调，需在这里重排。
         collection.onAppearanceChange = { [weak self] in self?.updateAppearance() }
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         view.alwaysBounceVertical = true
         view.accessibilityIdentifier = "post-detail-textkit-collection"
         view.delegate = self
@@ -272,7 +272,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             var content = UIListContentConfiguration.cell()
             cell.contentConfiguration = content
             cell.backgroundConfiguration = .clear()
-            cell.contentView.backgroundColor = key == "divider" ? .secondarySystemBackground : .systemBackground
+            cell.contentView.backgroundColor = key == "divider" ? ReadingColors.secondaryBackground : ReadingColors.background
             return cell
         }
         let cell = list.dequeueReusableCell(withReuseIdentifier: "floor", for: path) as! DetailFloorListCell

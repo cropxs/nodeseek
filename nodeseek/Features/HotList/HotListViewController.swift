@@ -55,7 +55,7 @@ final class HotListViewController: UIViewController, TabReselectHandling {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         navigationItem.largeTitleDisplayMode = .never
         setupTabs()
         let settingsItem = UIBarButtonItem(

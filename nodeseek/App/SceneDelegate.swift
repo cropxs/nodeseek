@@ -19,6 +19,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
         let window = UIWindow(windowScene: windowScene)
         self.window = window
+        AppAppearanceCoordinator.apply(to: window)
         let appDelegate = UIApplication.shared.delegate as? AppDelegate
         if let preparation = appDelegate?.accountLaunchPreparation ?? appDelegate?.logoutCleanup {
             // 系统启动屏退场前先显示同款底色和标志。账号恢复完成后再创建业务页面。

@@ -139,8 +139,11 @@ class SettingsViewController: UITableViewController {
         case signatureDisplay
         case replyPagination
         case imageDimming
-        // 仅在开启变暗后显示，必须保持在最后一行。
         case imageDimmingLevel
+        case hidePinnedPosts
+        case autoSwitchBackground
+        case manualAppearanceMode
+        case darkBackgroundShade
     }
 
     private enum FeatureRow: Int, CaseIterable {
@@ -171,6 +174,8 @@ class SettingsViewController: UITableViewController {
     private let replyPaginationSettings: ReplyPaginationDisplaySettings
     private let imageDimmingSettings: DetailImageDimmingSettings
     private let searchEntrySettings: PostListSearchEntrySettings
+    private let hidePinnedSettings: PostListHidePinnedSettings
+    private let appAppearanceSettings: AppAppearanceSettings
     private let sortPreferenceStore: PostListSortPreferenceStoring
     private let categoryPreferenceStore: PostCategoryPreferenceStore
     private let specialFollowKeywordStore: SpecialFollowKeywordStore
@@ -202,6 +207,8 @@ class SettingsViewController: UITableViewController {
         replyPaginationSettings: ReplyPaginationDisplaySettings = .shared,
         imageDimmingSettings: DetailImageDimmingSettings = .shared,
         searchEntrySettings: PostListSearchEntrySettings = .shared,
+        hidePinnedSettings: PostListHidePinnedSettings = .shared,
+        appAppearanceSettings: AppAppearanceSettings = .shared,
         sortPreferenceStore: PostListSortPreferenceStoring = PostListSortPreferenceStore.shared,
         categoryPreferenceStore: PostCategoryPreferenceStore = .shared,
         specialFollowKeywordStore: SpecialFollowKeywordStore = .shared,
@@ -230,6 +237,8 @@ class SettingsViewController: UITableViewController {
         self.replyPaginationSettings = replyPaginationSettings
         self.imageDimmingSettings = imageDimmingSettings
         self.searchEntrySettings = searchEntrySettings
+        self.hidePinnedSettings = hidePinnedSettings
+        self.appAppearanceSettings = appAppearanceSettings
         self.sortPreferenceStore = sortPreferenceStore
         self.categoryPreferenceStore = categoryPreferenceStore
         self.specialFollowKeywordStore = specialFollowKeywordStore
@@ -249,7 +258,7 @@ class SettingsViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         title = "设置"
         // 黑白主题：图标等跟随 tableView 着色，不用系统蓝
         tableView.tintColor = .label
@@ -258,6 +267,7 @@ class SettingsViewController: UITableViewController {
         tableView.estimatedRowHeight = 72
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "SettingsCell")
         tableView.register(HomeCustomizationPreviewCell.self, forCellReuseIdentifier: HomeCustomizationPreviewCell.reuseIdentifier)
+        tableView.register(DarkBackgroundShadeCell.self, forCellReuseIdentifier: DarkBackgroundShadeCell.reuseIdentifier)
         refreshCacheSize()
         refreshAccountState()
         refreshPushAuthorizationStatus()
@@ -273,6 +283,27 @@ class SettingsViewController: UITableViewController {
             name: PostCategoryPreferenceStore.didChangeNotification,
             object: categoryPreferenceStore
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appAppearanceDidChange(_:)),
+            name: AppAppearanceSettings.didChangeNotification,
+            object: nil
+        )
+    }
+
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        guard traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) else { return }
+        AppAppearanceCoordinator.refreshTableViewAppearance(
+            tableView,
+            backgroundColor: ReadingColors.groupedBackground,
+            cellBackgroundColor: ReadingColors.secondaryGroupedBackground
+        )
+        if appAppearanceSettings.autoSwitchBackground {
+            UIView.performWithoutAnimation {
+                tableView.reloadSections(IndexSet(integer: Section.reading.rawValue), with: .none)
+            }
+        }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -299,7 +330,7 @@ class SettingsViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch Section(rawValue: section) {
         case .reading:
-            return ReadingRow.allCases.count - (imageDimmingSettings.isEnabled ? 0 : 1)
+            return visibleReadingRows.count
         case .homeCustomization:
             return isHomeCustomizationExpanded ? HomeCustomizationRow.allCases.count : 1
         case .features:
@@ -428,8 +459,39 @@ class SettingsViewController: UITableViewController {
         return cell
     }
 
+    override func tableView(_ tableView: UITableView, willDisplay cell: UITableViewCell, forRowAt indexPath: IndexPath) {
+        cell.backgroundColor = ReadingColors.secondaryGroupedBackground
+    }
+
+    private var visibleReadingRows: [ReadingRow] {
+        var rows: [ReadingRow] = [
+            .navigationLayout,
+            .categoryPreferences,
+            .homeSearchEntry,
+            .sortPreferences,
+            .textSize,
+            .signatureDisplay,
+            .replyPagination,
+            .imageDimming
+        ]
+        if imageDimmingSettings.isEnabled {
+            rows.append(.imageDimmingLevel)
+        }
+        rows.append(.hidePinnedPosts)
+        rows.append(.autoSwitchBackground)
+        if !appAppearanceSettings.autoSwitchBackground {
+            rows.append(.manualAppearanceMode)
+        }
+        if appAppearanceSettings.isDarkActive(for: traitCollection) {
+            rows.append(.darkBackgroundShade)
+        }
+        return rows
+    }
+
     private func readingCell(for indexPath: IndexPath) -> UITableViewCell {
-        switch ReadingRow(rawValue: indexPath.row) {
+        let rows = visibleReadingRows
+        guard rows.indices.contains(indexPath.row) else { return UITableViewCell() }
+        switch rows[indexPath.row] {
         case .navigationLayout:
             return navigationLayoutCell()
         case .categoryPreferences:
@@ -448,8 +510,14 @@ class SettingsViewController: UITableViewController {
             return imageDimmingCell()
         case .imageDimmingLevel:
             return imageDimmingLevelCell()
-        case .none:
-            return UITableViewCell()
+        case .hidePinnedPosts:
+            return hidePinnedPostsCell()
+        case .autoSwitchBackground:
+            return autoSwitchBackgroundCell()
+        case .manualAppearanceMode:
+            return manualAppearanceModeCell()
+        case .darkBackgroundShade:
+            return darkBackgroundShadeCell(for: indexPath)
         }
     }
 
@@ -869,6 +937,114 @@ class SettingsViewController: UITableViewController {
         imageDimmingSettings.setLevel(levels[sender.selectedSegmentIndex])
     }
 
+    private func hidePinnedPostsCell() -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        cell.textLabel?.textColor = ReadingColors.text
+        cell.textLabel?.text = "隐藏置顶帖"
+        cell.imageView?.image = UIImage(systemName: "pin.slash")
+        let toggle = UISwitch()
+        toggle.isOn = hidePinnedSettings.hidesPinnedPosts
+        toggle.accessibilityLabel = "隐藏置顶帖"
+        toggle.accessibilityIdentifier = "settings-hide-pinned-posts-switch"
+        toggle.addTarget(self, action: #selector(hidePinnedPostsSwitchChanged(_:)), for: .valueChanged)
+        cell.accessoryView = toggle
+        cell.selectionStyle = .none
+        cell.accessibilityIdentifier = "settings-hide-pinned-posts-cell"
+        return cell
+    }
+
+    private func autoSwitchBackgroundCell() -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        cell.textLabel?.textColor = ReadingColors.text
+        cell.textLabel?.text = "自动切换背景"
+        cell.imageView?.image = UIImage(systemName: "circle.lefthalf.filled")
+        let toggle = UISwitch()
+        toggle.isOn = appAppearanceSettings.autoSwitchBackground
+        toggle.accessibilityLabel = "自动切换背景"
+        toggle.accessibilityIdentifier = "settings-auto-switch-background-switch"
+        toggle.addTarget(self, action: #selector(autoSwitchBackgroundChanged(_:)), for: .valueChanged)
+        cell.accessoryView = toggle
+        cell.selectionStyle = .none
+        cell.accessibilityIdentifier = "settings-auto-switch-background-cell"
+        return cell
+    }
+
+    private func manualAppearanceModeCell() -> UITableViewCell {
+        let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+        cell.textLabel?.textColor = ReadingColors.text
+        cell.textLabel?.text = "外观模式"
+        cell.imageView?.image = UIImage(systemName: "sun.max")
+        let modes = ManualAppearanceMode.allCases
+        let control = UISegmentedControl(items: modes.map(\.title))
+        control.selectedSegmentIndex = modes.firstIndex(of: appAppearanceSettings.manualMode) ?? 1
+        control.accessibilityLabel = "外观模式"
+        control.accessibilityIdentifier = "settings-manual-appearance-mode-control"
+        control.addTarget(self, action: #selector(manualAppearanceModeChanged(_:)), for: .valueChanged)
+        control.sizeToFit()
+        cell.accessoryView = control
+        cell.selectionStyle = .none
+        cell.accessibilityIdentifier = "settings-manual-appearance-mode-cell"
+        return cell
+    }
+
+    private func darkBackgroundShadeCell(for indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(
+            withIdentifier: DarkBackgroundShadeCell.reuseIdentifier,
+            for: indexPath
+        ) as? DarkBackgroundShadeCell ?? DarkBackgroundShadeCell()
+        cell.configure(selectedShade: appAppearanceSettings.darkShade) { [weak self] shade in
+            self?.selectDarkShade(shade)
+        }
+        return cell
+    }
+
+    private func selectDarkShade(_ shade: DarkBackgroundShade) {
+        if appAppearanceSettings.darkShade != shade {
+            appAppearanceSettings.setDarkShade(shade)
+        }
+        AppAppearanceCoordinator.refreshTableViewAppearance(
+            tableView,
+            backgroundColor: ReadingColors.groupedBackground,
+            cellBackgroundColor: ReadingColors.secondaryGroupedBackground
+        )
+        if let shadeRow = visibleReadingRows.firstIndex(of: .darkBackgroundShade) {
+            let indexPath = IndexPath(row: shadeRow, section: Section.reading.rawValue)
+            if let cell = tableView.cellForRow(at: indexPath) as? DarkBackgroundShadeCell {
+                cell.configure(selectedShade: shade) { [weak self] nextShade in
+                    self?.selectDarkShade(nextShade)
+                }
+            }
+        }
+    }
+
+    @objc private func hidePinnedPostsSwitchChanged(_ sender: UISwitch) {
+        hidePinnedSettings.setHidesPinnedPosts(sender.isOn)
+    }
+
+    @objc private func autoSwitchBackgroundChanged(_ sender: UISwitch) {
+        appAppearanceSettings.setAutoSwitchBackground(sender.isOn)
+        UIView.performWithoutAnimation {
+            tableView.reloadSections(IndexSet(integer: Section.reading.rawValue), with: .none)
+        }
+    }
+
+    @objc private func manualAppearanceModeChanged(_ sender: UISegmentedControl) {
+        let modes = ManualAppearanceMode.allCases
+        guard modes.indices.contains(sender.selectedSegmentIndex) else { return }
+        appAppearanceSettings.setManualMode(modes[sender.selectedSegmentIndex])
+        UIView.performWithoutAnimation {
+            tableView.reloadSections(IndexSet(integer: Section.reading.rawValue), with: .none)
+        }
+    }
+
+    @objc private func appAppearanceDidChange(_ notification: Notification) {
+        AppAppearanceCoordinator.refreshTableViewAppearance(
+            tableView,
+            backgroundColor: ReadingColors.groupedBackground,
+            cellBackgroundColor: ReadingColors.secondaryGroupedBackground
+        )
+    }
+
     private func homeSearchEntryCell(for indexPath: IndexPath) -> UITableViewCell {
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         cell.textLabel?.textColor = ReadingColors.text
@@ -1111,7 +1287,9 @@ class SettingsViewController: UITableViewController {
     }
 
     private func handleReadingSelection(at indexPath: IndexPath) {
-        switch ReadingRow(rawValue: indexPath.row) {
+        let rows = visibleReadingRows
+        guard rows.indices.contains(indexPath.row) else { return }
+        switch rows[indexPath.row] {
         case .navigationLayout:
             navigationController?.pushViewController(LayoutChooserViewController(mode: .settings), animated: true)
         case .categoryPreferences:
@@ -1123,7 +1301,7 @@ class SettingsViewController: UITableViewController {
             )
         case .textSize:
             showTextSizeSettings()
-        case .homeSearchEntry, .signatureDisplay, .replyPagination, .imageDimming, .imageDimmingLevel, .none:
+        case .homeSearchEntry, .signatureDisplay, .replyPagination, .imageDimming, .imageDimmingLevel, .hidePinnedPosts, .autoSwitchBackground, .manualAppearanceMode, .darkBackgroundShade:
             break
         }
     }
@@ -1323,7 +1501,7 @@ final class SettingsTextSizeViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         title = "字体大小"
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 72
@@ -1414,7 +1592,7 @@ final class SettingsAboutViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         title = "关于"
         tableView.accessibilityIdentifier = "settings-about-table-view"
         tableView.rowHeight = UITableView.automaticDimension
@@ -1542,7 +1720,7 @@ final class SettingsDebugViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         title = "调试"
         // 黑白主题：图标等跟随 tableView 着色，不用系统蓝
         tableView.tintColor = .label
@@ -1698,7 +1876,7 @@ final class NetworkDiagnosticsViewController: UIViewController {
         let textView = UITextView()
         textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
         textView.textColor = ReadingColors.text
-        textView.backgroundColor = .systemBackground
+        textView.backgroundColor = ReadingColors.background
         textView.isEditable = false
         textView.isSelectable = true
         textView.alwaysBounceVertical = true
@@ -1711,7 +1889,7 @@ final class NetworkDiagnosticsViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "网络诊断记录"
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItems = [
             UIBarButtonItem(
@@ -1827,7 +2005,7 @@ final class PostDetailDebugLinksViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         title = "调试链接"
         tableView.accessibilityIdentifier = "post-detail-debug-links-table-view"
         var actions = [UIAction(title: "TextKit") { [weak self] _ in

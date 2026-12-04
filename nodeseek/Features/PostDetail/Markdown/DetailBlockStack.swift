@@ -139,7 +139,7 @@ final class DetailBlockStack: UIStackView {
             border.bottomAnchor.constraint(equalTo: stack.bottomAnchor),
             border.widthAnchor.constraint(equalToConstant: DetailQuoteLayout.borderWidth)
         ])
-        stack.backgroundColor = .secondarySystemBackground
+        stack.backgroundColor = ReadingColors.secondaryBackground
         parent.addArrangedSubview(stack)
         return stack
     }

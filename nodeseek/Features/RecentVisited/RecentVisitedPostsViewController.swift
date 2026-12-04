@@ -47,8 +47,8 @@ final class RecentVisitedPostsViewController: UITableViewController {
             name: HomePostLayoutSettings.didChangeNotification,
             object: nil
         )
-        view.backgroundColor = UIColor.systemBackground
-        tableView.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
+        tableView.backgroundColor = ReadingColors.background
         tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.register(RecentVisitedPostCell.self, forCellReuseIdentifier: Self.cellIdentifier)
         tableView.rowHeight = UITableView.automaticDimension

@@ -11,7 +11,7 @@ final class UserCreditCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = ReadingColors.secondaryGroupedBackground
         reasonLabel.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
         changeLabel.font = UIFontMetrics(forTextStyle: .title3).scaledFont(for: .monospacedDigitSystemFont(ofSize: 20, weight: .semibold))
         [timeLabel, balanceLabel].forEach {

@@ -16,7 +16,7 @@ final class UserCollectionCell: UITableViewCell {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
         backgroundColor = .clear
-        card.backgroundColor = .secondarySystemGroupedBackground
+        card.backgroundColor = ReadingColors.secondaryGroupedBackground
         card.layer.cornerRadius = 14
         card.layer.cornerCurve = .continuous
         card.translatesAutoresizingMaskIntoConstraints = false
@@ -92,7 +92,7 @@ final class UserCollectionCell: UITableViewCell {
 
     override func setHighlighted(_ highlighted: Bool, animated: Bool) {
         super.setHighlighted(highlighted, animated: animated)
-        card.backgroundColor = highlighted ? .tertiarySystemGroupedBackground : .secondarySystemGroupedBackground
+        card.backgroundColor = highlighted ? ReadingColors.tertiaryGroupedBackground : ReadingColors.secondaryGroupedBackground
     }
 }
 
@@ -109,7 +109,7 @@ class UserContentSkeletonCell: UITableViewCell {
         backgroundColor = .clear
         accessibilityElementsHidden = true
         let skeleton = UserListSkeletonView(style: .collection, rowCount: 1)
-        skeleton.backgroundColor = showsCard ? .secondarySystemGroupedBackground : .clear
+        skeleton.backgroundColor = showsCard ? ReadingColors.secondaryGroupedBackground : .clear
         skeleton.layer.cornerRadius = 14
         skeleton.layer.cornerCurve = .continuous
         skeleton.translatesAutoresizingMaskIntoConstraints = false

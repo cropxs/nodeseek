@@ -50,7 +50,7 @@ final class PostListSideMenuViewController: UIViewController {
 
     private let sideMenuView: UIView = {
         let view = UIView()
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         view.layer.shadowColor = UIColor.black.cgColor
         view.layer.shadowOpacity = 0.14
         view.layer.shadowRadius = 18
@@ -64,7 +64,7 @@ final class PostListSideMenuViewController: UIViewController {
         let imageView = UIImageView()
         imageView.image = PostListSideMenuViewController.defaultAvatarImage
         imageView.tintColor = .tertiaryLabel
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = ReadingColors.secondaryBackground
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
         imageView.layer.cornerRadius = SideMenuLayout.avatarSize / 2

@@ -18,7 +18,7 @@ final class DetailTerminalView: UIView {
         self.onImageTapped = onImageTapped
         self.onImageLoaded = onImageLoaded
         super.init(frame: .zero)
-        backgroundColor = .secondarySystemBackground
+        backgroundColor = ReadingColors.secondaryBackground
         layer.cornerRadius = 8
         clipsToBounds = true
         imageView.contentMode = .scaleAspectFit

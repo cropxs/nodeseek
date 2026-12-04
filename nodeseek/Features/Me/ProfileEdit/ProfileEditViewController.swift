@@ -64,7 +64,7 @@ final class ProfileEditViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         view.accessibilityIdentifier = "profile-edit-page"
         setupTabs()
         setupNavigationItem()
@@ -169,7 +169,7 @@ final class ProfileEditViewController: UIViewController {
     private func setupLogoutButton() {
         logoutButton.setTitle(Self.text("退出登录"), for: .normal)
         logoutButton.tintColor = .systemRed
-        logoutButton.backgroundColor = .secondarySystemGroupedBackground
+        logoutButton.backgroundColor = ReadingColors.secondaryGroupedBackground
         logoutButton.layer.cornerRadius = 12
         logoutButton.titleLabel?.adjustsFontForContentSizeCategory = true
         updateLogoutFont()
@@ -574,7 +574,7 @@ final class ProfileEditAvatarHeaderView: UIView {
         avatarImageView.accessibilityIgnoresInvertColors = true
         avatarImageView.isUserInteractionEnabled = false
 
-        uploadingOverlay.backgroundColor = UIColor.systemBackground.withAlphaComponent(0.5)
+        uploadingOverlay.backgroundColor = ReadingColors.background.withAlphaComponent(0.5)
         uploadingOverlay.layer.cornerRadius = size / 2
         uploadingOverlay.isHidden = true
         uploadingOverlay.isUserInteractionEnabled = false

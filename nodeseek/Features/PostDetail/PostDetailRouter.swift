@@ -100,7 +100,7 @@ class PostDetailRouter: PostDetailRouterProtocol {
         let detents: [UISheetPresentationController.Detent] = [.medium(), .large()]
         if #available(iOS 26.1, *), traits.userInterfaceStyle == .dark {
             for detent in detents {
-                detent.backgroundEffect = UIColorEffect(color: .systemBackground)
+                detent.backgroundEffect = UIColorEffect(color: ReadingColors.background)
             }
         }
         return detents

@@ -51,7 +51,7 @@ final class NewDiscussionSettingsViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         setupUI()
         updateCategorySelection()
         rebuildRankSection()

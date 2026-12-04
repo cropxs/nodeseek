@@ -104,7 +104,7 @@ nonisolated extension DTCoreTextHTMLContentRenderer {
             for textBlock in textBlocks where textBlock.backgroundColor != nil {
                 textBlock.padding = UIEdgeInsets(top: 12, left: 8, bottom: 12, right: 10)
                 // HTML 里 blockquote 的 background-color 是固定色；这里统一替换成动态系统色以适配深色模式。
-                textBlock.backgroundColor = UIColor.secondarySystemBackground
+                textBlock.backgroundColor = ReadingColors.secondaryBackground
             }
         }
         attributed.enumerateAttribute(

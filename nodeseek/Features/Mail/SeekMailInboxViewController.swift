@@ -77,7 +77,7 @@ final class SeekMailInboxViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         keyboardDismissCoordinator = KeyboardDismissCoordinator(rootView: view, backgrounds: [view, tableView])
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         setupLayout()
         model.onChange = { [weak self] in
             guard let self else { return }
@@ -308,7 +308,7 @@ final class SeekMailInboxViewController: UIViewController {
         noticeLabel.textAlignment = .center
         noticeLabel.accessibilityIdentifier = "seek-mail-notice"
         noticeLabel.translatesAutoresizingMaskIntoConstraints = false
-        noticeBar.backgroundColor = .secondarySystemBackground
+        noticeBar.backgroundColor = ReadingColors.secondaryBackground
         noticeBar.addSubview(noticeLabel)
 
         tableView.dataSource = self
@@ -775,7 +775,7 @@ final class SeekMailFolderTabsView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .systemBackground
+        backgroundColor = ReadingColors.background
         scrollView.showsHorizontalScrollIndicator = false
         stack.spacing = 6
         stack.alignment = .fill

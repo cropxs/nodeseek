@@ -437,7 +437,7 @@ class PostDetailViewController: UIViewController {
 
     let replyEditorContainer: UIView = {
         let view = UIView()
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         view.layer.cornerRadius = 18
         view.layer.borderColor = UIColor.separator.cgColor
         view.layer.borderWidth = 1
@@ -453,7 +453,7 @@ class PostDetailViewController: UIViewController {
 
     let replyContextBar: UIView = {
         let view = UIView()
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = ReadingColors.secondaryBackground
         view.layer.cornerRadius = 10
         view.accessibilityIdentifier = "post-detail-reply-context-bar"
         view.isHidden = true
@@ -486,7 +486,7 @@ class PostDetailViewController: UIViewController {
     let replyTextView: UITextView = {
         let textView = UITextView()
         textView.font = .preferredFont(forTextStyle: .body)
-        textView.backgroundColor = .secondarySystemBackground
+        textView.backgroundColor = ReadingColors.secondaryBackground
         textView.layer.cornerRadius = 12
         textView.textContainerInset = UIEdgeInsets(top: 10, left: 8, bottom: 10, right: 8)
         textView.accessibilityIdentifier = "post-detail-reply-text-view"
@@ -683,7 +683,21 @@ class PostDetailViewController: UIViewController {
         }
         #endif
         setupUI()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appAppearanceDidChange),
+            name: AppAppearanceSettings.didChangeNotification,
+            object: nil
+        )
         presenter.viewDidLoad()
+    }
+
+    @objc private func appAppearanceDidChange() {
+        view.backgroundColor = ReadingColors.background
+        replyEditorContainer.backgroundColor = ReadingColors.background
+        replyContextBar.backgroundColor = ReadingColors.secondaryBackground
+        replyTextView.backgroundColor = ReadingColors.secondaryBackground
+        collectionList.updateAppearance()
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -792,7 +806,7 @@ class PostDetailViewController: UIViewController {
     }
 
     func setupUI() {
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         updateTableContentInsets()
         detailScrollView.translatesAutoresizingMaskIntoConstraints = false
 

@@ -314,6 +314,16 @@ final class PostDetailReplyBarFadeView: UIView {
         translatesAutoresizingMaskIntoConstraints = false
         gradientLayer.locations = [0, 0.55]
         updateColors()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appearanceDidChange),
+            name: AppAppearanceSettings.didChangeNotification,
+            object: nil
+        )
+    }
+
+    deinit {
+        NotificationCenter.default.removeObserver(self)
     }
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
@@ -326,8 +336,12 @@ final class PostDetailReplyBarFadeView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
 
+    @objc private func appearanceDidChange() {
+        updateColors()
+    }
+
     private func updateColors() {
-        let color = UIColor.systemBackground.resolvedColor(with: traitCollection)
+        let color = ReadingColors.background.resolvedColor(with: traitCollection)
         gradientLayer.colors = [color.withAlphaComponent(0).cgColor, color.withAlphaComponent(0.94).cgColor]
     }
 }

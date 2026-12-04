@@ -54,7 +54,7 @@ final class SeekMailDetailViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         navigationItem.largeTitleDisplayMode = .never
         starItem.accessibilityIdentifier = "seek-mail-detail-star"
         navigationItem.rightBarButtonItem = starItem
@@ -277,7 +277,7 @@ final class SeekMailDetailViewController: UIViewController {
         codeLabel.adjustsFontSizeToFitWidth = true
         codeLabel.accessibilityIdentifier = "seek-mail-detail-code"
         var configuration = UIButton.Configuration.filled()
-        configuration.baseBackgroundColor = .systemBackground
+        configuration.baseBackgroundColor = ReadingColors.background
         configuration.baseForegroundColor = .label
         configuration.cornerStyle = .capsule
         configuration.title = SeekMailL10n.text("复制")

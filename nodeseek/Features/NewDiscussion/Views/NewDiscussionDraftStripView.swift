@@ -51,7 +51,7 @@ final class NewDiscussionDraftStripView: UIView {
     // MARK: - 布局
 
     private func setupUI() {
-        backgroundColor = .secondarySystemBackground
+        backgroundColor = ReadingColors.secondaryBackground
         layer.cornerRadius = 14
         layer.cornerCurve = .continuous
 

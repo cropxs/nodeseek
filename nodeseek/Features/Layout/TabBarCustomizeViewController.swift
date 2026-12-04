@@ -69,7 +69,7 @@ final class TabBarCustomizeViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor.systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         view.accessibilityIdentifier = "tab-customize"
         navigationItem.largeTitleDisplayMode = .never
         setupTableView()
@@ -162,7 +162,7 @@ final class TabBarCustomizeViewController: UIViewController {
         capsule.addSubview(previewStack)
 
         let previewContainer = UIView()
-        previewContainer.backgroundColor = .secondarySystemGroupedBackground
+        previewContainer.backgroundColor = ReadingColors.secondaryGroupedBackground
         previewContainer.layer.cornerRadius = 18
         previewContainer.layer.cornerCurve = .continuous
         previewContainer.addSubview(capsule)

@@ -141,7 +141,7 @@ final class LoadedCommentPreviewViewController: UIViewController {
     private func applyCurrentTheme() {
         // 弹层使用一层实色阅读背景，避免系统材质与楼层背景叠加降低对比度。
         let readingTraits = UITraitCollection(traitsFrom: [traitCollection, UITraitCollection(userInterfaceLevel: .base)])
-        view.backgroundColor = UIColor.systemBackground.resolvedColor(with: readingTraits)
+        view.backgroundColor = ReadingColors.background.resolvedColor(with: readingTraits)
         headerView.backgroundColor = .clear
         preview.backgroundColor = .clear
         preview.floor.contentView.backgroundColor = .clear
@@ -174,7 +174,7 @@ final class LoadedCommentPreviewViewController: UIViewController {
 
         var revealConfiguration = UIButton.Configuration.filled()
         revealConfiguration.title = DetailListStrings.text("preview-show-floor")
-        revealConfiguration.baseBackgroundColor = .secondarySystemBackground
+        revealConfiguration.baseBackgroundColor = ReadingColors.secondaryBackground
         revealConfiguration.baseForegroundColor = .label
         revealConfiguration.cornerStyle = .medium
         revealConfiguration.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)

@@ -27,7 +27,7 @@ final class PostCategoryPreferencesViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         title = "首页分类"
         // 黑白主题：图标等跟随 tableView 着色，不用系统蓝
         tableView.tintColor = .label

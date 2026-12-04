@@ -64,7 +64,7 @@ final class SeekMailMailboxTagsView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .systemBackground
+        backgroundColor = ReadingColors.background
         accessibilityIdentifier = "seek-mail-tags"
         scrollView.showsVerticalScrollIndicator = true
         scrollView.alwaysBounceVertical = false
@@ -247,7 +247,7 @@ final class SeekMailMailboxTagsView: UIView {
     private func style(_ button: UIButton, tag: SeekMailMailboxTag, selected: Bool) {
         var configuration = UIButton.Configuration.filled()
         configuration.cornerStyle = .capsule
-        configuration.baseBackgroundColor = selected ? .label : .secondarySystemBackground
+        configuration.baseBackgroundColor = selected ? .label : ReadingColors.secondaryBackground
         let foreground: UIColor = selected ? .systemBackground : .label
         configuration.baseForegroundColor = foreground
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12)

@@ -59,7 +59,7 @@ final class UserDiscussionsViewController: UIViewController {
     }
 
     private func setupUI() {
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         tableView.dataSource = self
         tableView.delegate = self
         tableView.rowHeight = UITableView.automaticDimension
@@ -68,7 +68,7 @@ final class UserDiscussionsViewController: UIViewController {
         tableView.register(UserContentSkeletonCell.self, forCellReuseIdentifier: "skeleton")
         tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.tableFooterView = footerView
-        tableView.backgroundColor = UIColor.systemBackground
+        tableView.backgroundColor = ReadingColors.background
         refreshControl.addTarget(self, action: #selector(refreshTriggered), for: .valueChanged)
         tableView.refreshControl = refreshControl
         tableView.translatesAutoresizingMaskIntoConstraints = false

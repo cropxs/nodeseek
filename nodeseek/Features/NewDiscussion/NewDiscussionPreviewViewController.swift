@@ -28,7 +28,7 @@ final class NewDiscussionPreviewViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "预览"
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         setupPublishButton()
 
         preview.configureHeader = { [weak self] cell in

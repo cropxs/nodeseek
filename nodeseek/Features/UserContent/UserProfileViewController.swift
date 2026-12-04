@@ -86,7 +86,7 @@ final class UserProfileViewController: UIViewController {
     // MARK: - 布局
 
     private func setupUI() {
-        view.backgroundColor = UIColor.systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
 
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.alwaysBounceVertical = true
@@ -621,7 +621,7 @@ final class UserProfileViewController: UIViewController {
 
     private func makeCard(containing content: UIView) -> UIView {
         let card = UIView()
-        card.backgroundColor = .secondarySystemGroupedBackground
+        card.backgroundColor = ReadingColors.secondaryGroupedBackground
         card.layer.cornerRadius = Layout.cardCornerRadius
         card.layer.cornerCurve = .continuous
         card.clipsToBounds = true
@@ -952,7 +952,7 @@ final class UserProfileProgressCardView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = ReadingColors.secondaryGroupedBackground
         layer.cornerRadius = 14
         layer.cornerCurve = .continuous
 

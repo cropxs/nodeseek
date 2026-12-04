@@ -29,7 +29,7 @@ final class HotListPageViewController: UIViewController, UITableViewDataSource, 
     private let updatedLabel = HotListPageViewController.makeStripLabel()
     private let stripView: UIView = {
         let view = UIView()
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = ReadingColors.secondaryBackground
         view.translatesAutoresizingMaskIntoConstraints = false
         return view
     }()
@@ -52,7 +52,7 @@ final class HotListPageViewController: UIViewController, UITableViewDataSource, 
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         setupStrip()
         setupTableView()
         NotificationCenter.default.addObserver(
@@ -121,7 +121,7 @@ final class HotListPageViewController: UIViewController, UITableViewDataSource, 
 
     private func setupTableView() {
         tableView.translatesAutoresizingMaskIntoConstraints = false
-        tableView.backgroundColor = .systemBackground
+        tableView.backgroundColor = ReadingColors.background
         tableView.separatorStyle = HomePostLayoutSettings.shared.currentStyle.showsSeparator ? .singleLine : .none
         tableView.dataSource = self
         tableView.delegate = self

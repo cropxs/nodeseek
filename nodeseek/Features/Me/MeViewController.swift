@@ -74,7 +74,7 @@ final class MeViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         router.viewController = self
-        view.backgroundColor = UIColor.systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         view.accessibilityIdentifier = "me-page"
         setupNavigationItem()
         setupLayout()
@@ -494,7 +494,7 @@ final class MeViewController: UIViewController {
     private static func makeGroup(_ rows: [MeListRowView]) -> UIView {
         let stack = UIStackView()
         stack.axis = .vertical
-        stack.backgroundColor = .secondarySystemGroupedBackground
+        stack.backgroundColor = ReadingColors.secondaryGroupedBackground
         stack.layer.cornerRadius = 16
         stack.layer.cornerCurve = .continuous
         stack.clipsToBounds = true
@@ -560,7 +560,7 @@ private final class MeProfileCardView: UIControl {
             UserProfileStatView(value: "–", title: "关注") { onStatTap(.following) }
         ]
         super.init(frame: .zero)
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = ReadingColors.secondaryGroupedBackground
         layer.cornerRadius = 18
         layer.cornerCurve = .continuous
         accessibilityIdentifier = "me-profile-card"
@@ -597,7 +597,7 @@ private final class MeProfileCardView: UIControl {
         didSet {
             guard oldValue != isHighlighted else { return }
             UIView.animate(withDuration: isHighlighted ? 0.05 : 0.2) {
-                self.backgroundColor = self.isHighlighted ? .tertiarySystemGroupedBackground : .secondarySystemGroupedBackground
+                self.backgroundColor = self.isHighlighted ? ReadingColors.tertiaryGroupedBackground : ReadingColors.secondaryGroupedBackground
             }
         }
     }

@@ -206,7 +206,7 @@ final class SearchHistoryChipButton: UIButton {
             tagLabel.font = AppTypography.font(basePointSize: 11, weight: .medium)
             tagLabel.textAlignment = .center
             tagLabel.textColor = .secondaryLabel
-            tagBackgroundView.backgroundColor = .systemBackground
+            tagBackgroundView.backgroundColor = ReadingColors.background
             tagBackgroundView.layer.cornerRadius = 8
             tagBackgroundView.layer.cornerCurve = .continuous
             tagBackgroundView.isUserInteractionEnabled = false

@@ -19,7 +19,7 @@ final class AccountRowCell: UITableViewCell {
         imageView.contentMode = .scaleAspectFill
         imageView.clipsToBounds = true
         imageView.layer.cornerRadius = 20
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = ReadingColors.secondaryBackground
         imageView.tintColor = .tertiaryLabel
         imageView.translatesAutoresizingMaskIntoConstraints = false
         return imageView

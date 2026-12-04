@@ -157,7 +157,7 @@ final class UserProfileSkeletonView: UIView {
 
     private func makeCard(height: CGFloat, content: () -> UIView) -> UIView {
         let card = UIView()
-        card.backgroundColor = .secondarySystemGroupedBackground
+        card.backgroundColor = ReadingColors.secondaryGroupedBackground
         card.layer.cornerRadius = 14
         card.layer.cornerCurve = .continuous
         let inner = content()

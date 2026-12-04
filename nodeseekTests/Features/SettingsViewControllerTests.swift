@@ -22,6 +22,14 @@ struct SettingsViewControllerTests {
             let textSizeDefaults = try #require(UserDefaults(suiteName: "settings-text-size-\(UUID().uuidString)"))
             let textSizeSettings = AppTextSizeSettings(userDefaults: textSizeDefaults, storageKey: "text-size")
             let searchEntrySettings = makeSettingsPostListSearchEntrySettings()
+            let hidePinnedSuite = "settings-hide-pinned-\(UUID().uuidString)"
+            let appearanceSuite = "settings-appearance-\(UUID().uuidString)"
+            let hidePinnedDefaults = try #require(UserDefaults(suiteName: hidePinnedSuite))
+            let appearanceDefaults = try #require(UserDefaults(suiteName: appearanceSuite))
+            defer {
+                hidePinnedDefaults.removePersistentDomain(forName: hidePinnedSuite)
+                appearanceDefaults.removePersistentDomain(forName: appearanceSuite)
+            }
             let imageDimmingDefaults = try #require(UserDefaults(suiteName: "settings-image-dimming-\(UUID().uuidString)"))
             let viewController = SettingsViewController(
                 cacheManager: FakeSettingsCacheManager(cacheByteSize: 4_096),
@@ -32,10 +40,13 @@ struct SettingsViewControllerTests {
                 textSizeSettings: textSizeSettings,
                 imageDimmingSettings: DetailImageDimmingSettings(userDefaults: imageDimmingDefaults),
                 searchEntrySettings: searchEntrySettings,
+                hidePinnedSettings: PostListHidePinnedSettings(userDefaults: hidePinnedDefaults),
+                appAppearanceSettings: AppAppearanceSettings(userDefaults: appearanceDefaults),
                 categoryPreferenceStore: categoryStore,
                 pushAuthorizationStatusProvider: { .notDetermined },
                 autoCheckInSummaryProvider: { "未开启" }
             )
+            viewController.overrideUserInterfaceStyle = .light
             viewController.loadViewIfNeeded()
             viewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
             viewController.view.layoutIfNeeded()
@@ -44,7 +55,7 @@ struct SettingsViewControllerTests {
             let tableView = try #require(viewController.tableView)
             #expect(viewController.title == "设置")
             #expect(tableView.numberOfSections == 8)
-            #expect(tableView.numberOfRows(inSection: 0) == 9)
+            #expect(tableView.numberOfRows(inSection: 0) == 11)
             #expect(tableView.numberOfRows(inSection: 1) == 1)
             #expect(tableView.numberOfRows(inSection: 2) == 3)
             #expect(tableView.numberOfRows(inSection: 3) == 1)
@@ -196,21 +207,32 @@ struct SettingsViewControllerTests {
     @Test func imageDimmingDefaultsOnAndLevelRowFollowsSwitch() throws {
         let suiteName = "settings-image-dimming-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let hidePinnedSuite = "settings-hide-pinned-\(UUID().uuidString)"
+        let hidePinnedDefaults = try #require(UserDefaults(suiteName: hidePinnedSuite))
+        let appearanceSuite = "settings-appearance-\(UUID().uuidString)"
+        let appearanceDefaults = try #require(UserDefaults(suiteName: appearanceSuite))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            hidePinnedDefaults.removePersistentDomain(forName: hidePinnedSuite)
+            appearanceDefaults.removePersistentDomain(forName: appearanceSuite)
+        }
         let settings = DetailImageDimmingSettings(userDefaults: defaults)
         let controller = SettingsViewController(
             cacheManager: FakeSettingsCacheManager(cacheByteSize: 0),
             sessionManager: FakeSettingsSessionManager(),
             nodeImageAPIKeyStore: FakeNodeImageAPIKeyStore(),
-            imageDimmingSettings: settings
+            imageDimmingSettings: settings,
+            hidePinnedSettings: PostListHidePinnedSettings(userDefaults: hidePinnedDefaults),
+            appAppearanceSettings: AppAppearanceSettings(userDefaults: appearanceDefaults)
         )
+        controller.overrideUserInterfaceStyle = .light
         controller.loadViewIfNeeded()
         let tableView = try #require(controller.tableView)
         let cell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 7, section: 0))
         let control = try #require(cell.accessoryView as? UISwitch)
         #expect(cell.textLabel?.text == "深色模式图片变暗")
         #expect(control.isOn)
-        #expect(tableView.numberOfRows(inSection: 0) == 9)
+        #expect(tableView.numberOfRows(inSection: 0) == 11)
 
         let levelCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 8, section: 0))
         let levelControl = try #require(levelCell.accessoryView as? UISegmentedControl)
@@ -224,11 +246,11 @@ struct SettingsViewControllerTests {
         control.isOn = false
         control.sendActions(for: .valueChanged)
         #expect(!DetailImageDimmingSettings(userDefaults: defaults).isEnabled)
-        #expect(tableView.numberOfRows(inSection: 0) == 8)
+        #expect(tableView.numberOfRows(inSection: 0) == 10)
         control.isOn = true
         control.sendActions(for: .valueChanged)
         #expect(DetailImageDimmingSettings(userDefaults: defaults).isEnabled)
-        #expect(tableView.numberOfRows(inSection: 0) == 9)
+        #expect(tableView.numberOfRows(inSection: 0) == 11)
         #expect(DetailImageDimmingSettings(userDefaults: defaults).level == .strong)
     }
 
@@ -1127,6 +1149,149 @@ struct SettingsViewControllerTests {
         await accountStore.save(member)
         #expect(manager.startPendingCleanup() == nil)
         #expect(await accountStore.snapshot()?.account == member)
+    }
+
+    @Test func hidePinnedPostsSwitchDefaultsOffAndPersists() throws {
+        let suiteName = "settings-hide-pinned-toggle-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let imageDimmingSuite = "settings-dimming-for-pinned-\(UUID().uuidString)"
+        let imageDimmingDefaults = try #require(UserDefaults(suiteName: imageDimmingSuite))
+        let appearanceSuite = "settings-appearance-for-pinned-\(UUID().uuidString)"
+        let appearanceDefaults = try #require(UserDefaults(suiteName: appearanceSuite))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            imageDimmingDefaults.removePersistentDomain(forName: imageDimmingSuite)
+            appearanceDefaults.removePersistentDomain(forName: appearanceSuite)
+        }
+        let hidePinnedSettings = PostListHidePinnedSettings(userDefaults: defaults, storageKey: "hide-pinned")
+        #expect(!hidePinnedSettings.hidesPinnedPosts)
+
+        let controller = SettingsViewController(
+            cacheManager: FakeSettingsCacheManager(cacheByteSize: 0),
+            sessionManager: FakeSettingsSessionManager(),
+            nodeImageAPIKeyStore: FakeNodeImageAPIKeyStore(),
+            imageDimmingSettings: DetailImageDimmingSettings(userDefaults: imageDimmingDefaults),
+            hidePinnedSettings: hidePinnedSettings,
+            appAppearanceSettings: AppAppearanceSettings(userDefaults: appearanceDefaults)
+        )
+        controller.overrideUserInterfaceStyle = .light
+        controller.loadViewIfNeeded()
+        let tableView = try #require(controller.tableView)
+
+        let cell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 9, section: 0))
+        let toggle = try #require(cell.accessoryView as? UISwitch)
+        #expect(cell.textLabel?.text == "隐藏置顶帖")
+        #expect(!toggle.isOn)
+
+        toggle.isOn = true
+        toggle.sendActions(for: .valueChanged)
+        #expect(PostListHidePinnedSettings(userDefaults: defaults, storageKey: "hide-pinned").hidesPinnedPosts)
+
+        toggle.isOn = false
+        toggle.sendActions(for: .valueChanged)
+        #expect(!PostListHidePinnedSettings(userDefaults: defaults, storageKey: "hide-pinned").hidesPinnedPosts)
+    }
+
+    @Test func appAppearanceSettingsControlsManualModeAndFiveNonBlackDarkGrayShades() throws {
+        let suiteName = "settings-appearance-control-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        let imageDimmingSuite = "settings-dimming-for-appearance-\(UUID().uuidString)"
+        let imageDimmingDefaults = try #require(UserDefaults(suiteName: imageDimmingSuite))
+        let hidePinnedSuite = "settings-hide-pinned-for-appearance-\(UUID().uuidString)"
+        let hidePinnedDefaults = try #require(UserDefaults(suiteName: hidePinnedSuite))
+        defer {
+            defaults.removePersistentDomain(forName: suiteName)
+            imageDimmingDefaults.removePersistentDomain(forName: imageDimmingSuite)
+            hidePinnedDefaults.removePersistentDomain(forName: hidePinnedSuite)
+        }
+
+        // 所有 5 档深色背景灰度都不允许为纯黑 #000000
+        #expect(DarkBackgroundShade.allCases.count == 5)
+        for shade in DarkBackgroundShade.allCases {
+            var red: CGFloat = 0
+            var green: CGFloat = 0
+            var blue: CGFloat = 0
+            var alpha: CGFloat = 0
+            #expect(shade.baseColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            #expect(red > 0 && green > 0 && blue > 0 && alpha == 1)
+            #expect(shade.elevatedColor.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            #expect(red > 0 && green > 0 && blue > 0 && alpha == 1)
+        }
+        var bgRed: CGFloat = 0
+        var bgGreen: CGFloat = 0
+        var bgBlue: CGFloat = 0
+        var bgAlpha: CGFloat = 0
+        let darkTraits = UITraitCollection(userInterfaceStyle: .dark)
+        #expect(ReadingColors.background.resolvedColor(with: darkTraits).getRed(&bgRed, green: &bgGreen, blue: &bgBlue, alpha: &bgAlpha))
+        #expect(bgRed > 0 && bgGreen > 0 && bgBlue > 0 && bgAlpha == 1)
+        #expect(ReadingColors.groupedBackground.resolvedColor(with: darkTraits).getRed(&bgRed, green: &bgGreen, blue: &bgBlue, alpha: &bgAlpha))
+        #expect(bgRed > 0 && bgGreen > 0 && bgBlue > 0 && bgAlpha == 1)
+
+        let settings = AppAppearanceSettings(userDefaults: defaults)
+        #expect(settings.autoSwitchBackground)
+        #expect(settings.manualMode == .dark)
+        #expect(settings.darkShade == .charcoal)
+
+        let controller = SettingsViewController(
+            cacheManager: FakeSettingsCacheManager(cacheByteSize: 0),
+            sessionManager: FakeSettingsSessionManager(),
+            nodeImageAPIKeyStore: FakeNodeImageAPIKeyStore(),
+            imageDimmingSettings: DetailImageDimmingSettings(userDefaults: imageDimmingDefaults),
+            hidePinnedSettings: PostListHidePinnedSettings(userDefaults: hidePinnedDefaults),
+            appAppearanceSettings: settings
+        )
+        controller.overrideUserInterfaceStyle = .light
+        controller.loadViewIfNeeded()
+        let tableView = try #require(controller.tableView)
+
+        // 自动切换开启 + 当前浅色：第 10 行为“自动切换背景”，共 11 行
+        #expect(tableView.numberOfRows(inSection: 0) == 11)
+        let autoCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 10, section: 0))
+        let autoSwitch = try #require(autoCell.accessoryView as? UISwitch)
+        #expect(autoCell.textLabel?.text == "自动切换背景")
+        #expect(autoSwitch.isOn)
+
+        // 关闭自动切换后，出现“外观模式”与（默认深色对应的）“深色背景灰度”
+        autoSwitch.isOn = false
+        autoSwitch.sendActions(for: .valueChanged)
+        #expect(!settings.autoSwitchBackground)
+        #expect(tableView.numberOfRows(inSection: 0) == 13)
+
+        let modeCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 11, section: 0))
+        let modeControl = try #require(modeCell.accessoryView as? UISegmentedControl)
+        #expect(modeCell.textLabel?.text == "外观模式")
+        #expect(modeControl.numberOfSegments == 2)
+        #expect(modeControl.selectedSegmentIndex == 1) // 默认深色
+
+        let shadeCell = controller.tableView(tableView, cellForRowAt: IndexPath(row: 12, section: 0))
+        #expect(shadeCell.accessibilityIdentifier == "settings-dark-background-shade-cell")
+
+        // 选中第 4 档（柔和）
+        let fourthControl = findControl(
+            in: shadeCell.contentView,
+            accessibilityIdentifier: "settings-dark-shade-\(DarkBackgroundShade.slate.rawValue)"
+        )
+        let targetControl = try #require(fourthControl)
+        targetControl.sendActions(for: .touchUpInside)
+        #expect(settings.darkShade == .slate)
+
+        // 手动切换到浅色后，“深色背景灰度”收起，仅保留“外观模式”
+        modeControl.selectedSegmentIndex = 0
+        modeControl.sendActions(for: .valueChanged)
+        #expect(settings.manualMode == .light)
+        #expect(tableView.numberOfRows(inSection: 0) == 12)
+    }
+
+    private func findControl(in root: UIView, accessibilityIdentifier: String) -> UIControl? {
+        if let control = root as? UIControl, control.accessibilityIdentifier == accessibilityIdentifier {
+            return control
+        }
+        for subview in root.subviews {
+            if let match = findControl(in: subview, accessibilityIdentifier: accessibilityIdentifier) {
+                return match
+            }
+        }
+        return nil
     }
 }
 

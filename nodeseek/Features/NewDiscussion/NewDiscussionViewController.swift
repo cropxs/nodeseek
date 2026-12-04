@@ -83,7 +83,7 @@ final class NewDiscussionViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         setupNavigationBar()
         setupContent()
         setupToolbar()

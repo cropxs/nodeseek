@@ -36,8 +36,8 @@ final class AccountManagementViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = AccountsL10n.text("账号管理")
-        view.backgroundColor = .systemGroupedBackground
-        tableView.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         tableView.tintColor = .label
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 64

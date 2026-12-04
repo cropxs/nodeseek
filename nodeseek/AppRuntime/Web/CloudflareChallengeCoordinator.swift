@@ -100,7 +100,7 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
 
     private let hintContainerView: UIView = {
         let view = UIView()
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = ReadingColors.secondaryBackground
         view.layer.cornerRadius = 12
         view.layer.cornerCurve = .continuous
         view.layer.borderWidth = 0.5
@@ -141,7 +141,7 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
         setupNavigationItems()
         setupLayout()
@@ -185,7 +185,7 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
 
     private func setupLayout() {
         webView.navigationDelegate = self
-        webView.scrollView.backgroundColor = .systemBackground
+        webView.scrollView.backgroundColor = ReadingColors.background
         webView.translatesAutoresizingMaskIntoConstraints = false
         loadingIndicator.hidesWhenStopped = true
         loadingIndicator.translatesAutoresizingMaskIntoConstraints = false

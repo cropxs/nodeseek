@@ -50,7 +50,7 @@ final class ThreadedRepliesSheetViewController: UIViewController, UICollectionVi
     private let flow = UICollectionViewFlowLayout()
     private(set) lazy var collectionView: UICollectionView = {
         let view = UICollectionView(frame: .zero, collectionViewLayout: flow)
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         view.alwaysBounceVertical = true
         view.accessibilityIdentifier = "threaded-replies-collection"
         view.delegate = self
@@ -110,7 +110,7 @@ final class ThreadedRepliesSheetViewController: UIViewController, UICollectionVi
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         presentationController?.delegate = self
         configureHierarchy()
         registerTraitUpdates()
@@ -140,7 +140,7 @@ final class ThreadedRepliesSheetViewController: UIViewController, UICollectionVi
         flow.minimumInteritemSpacing = 0
 
         headerView.translatesAutoresizingMaskIntoConstraints = false
-        headerView.backgroundColor = .systemBackground
+        headerView.backgroundColor = ReadingColors.background
 
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.text = DetailListStrings.text("thread-replies")
@@ -178,7 +178,7 @@ final class ThreadedRepliesSheetViewController: UIViewController, UICollectionVi
         collectionView.translatesAutoresizingMaskIntoConstraints = false
 
         statusBar.translatesAutoresizingMaskIntoConstraints = false
-        statusBar.backgroundColor = .systemBackground
+        statusBar.backgroundColor = ReadingColors.background
         statusBar.accessibilityIdentifier = "threaded-replies-status-bar"
 
         statusSeparator.translatesAutoresizingMaskIntoConstraints = false
@@ -734,7 +734,7 @@ private final class ThreadedReplyCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = .systemBackground
+        contentView.backgroundColor = ReadingColors.background
 
         branchGuide.translatesAutoresizingMaskIntoConstraints = false
         branchGuide.isUserInteractionEnabled = false
@@ -754,7 +754,7 @@ private final class ThreadedReplyCell: UICollectionViewCell {
         avatarView.clipsToBounds = true
         avatarView.layer.cornerRadius = 8
         avatarView.layer.cornerCurve = .continuous
-        avatarView.backgroundColor = .secondarySystemBackground
+        avatarView.backgroundColor = ReadingColors.secondaryBackground
         avatarView.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(authorTapped)))
         contentView.addSubview(avatarView)
 
@@ -872,7 +872,7 @@ private final class ThreadedReplyCell: UICollectionViewCell {
         contentStack.addArrangedSubview(bodyStack)
         placeholderLabel.isHidden = true
         parentBadgeLabel.isHidden = true
-        contentView.backgroundColor = .systemBackground
+        contentView.backgroundColor = ReadingColors.background
         topHighlightDivider.isHidden = true
         bottomHighlightDivider.isHidden = true
     }
@@ -933,7 +933,7 @@ private final class ThreadedReplyCell: UICollectionViewCell {
         authorLabel.isUserInteractionEnabled = comment.authorProfileURL != nil
         ImageLoad.url(comment.avatarURL).toAvatar(requestID: request.id).into(avatarView)
 
-        contentView.backgroundColor = isFocusedHighlight ? .secondarySystemBackground : .systemBackground
+        contentView.backgroundColor = isFocusedHighlight ? ReadingColors.secondaryBackground : ReadingColors.background
         topHighlightDivider.isHidden = !isFocusedHighlight
         bottomHighlightDivider.isHidden = !isFocusedHighlight
 
@@ -1126,7 +1126,7 @@ private final class ThreadedReplyEmptyCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = .systemBackground
+        contentView.backgroundColor = ReadingColors.background
         label.translatesAutoresizingMaskIntoConstraints = false
         label.textColor = .secondaryLabel
         label.textAlignment = .center

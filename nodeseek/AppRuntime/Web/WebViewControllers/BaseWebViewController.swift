@@ -58,7 +58,7 @@ class BaseWebViewController: UIViewController, WKNavigationDelegate, WKUIDelegat
         super.viewDidLoad()
         AppLog.info(.webView, "BaseWebView viewDidLoad: title=\(pageTitle), url=\(initialURL.absoluteString), automaticallyLoadsPage=\(automaticallyLoadsPage)")
         title = pageTitle
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         configureNavigationItems()
         configureWebView()
         if automaticallyLoadsPage {
@@ -94,7 +94,7 @@ class BaseWebViewController: UIViewController, WKNavigationDelegate, WKUIDelegat
         } else {
             WebRequestFingerprint.captureNativeUserAgentIfNeeded(from: webView)
         }
-        webView.scrollView.backgroundColor = .systemBackground
+        webView.scrollView.backgroundColor = ReadingColors.background
         webView.translatesAutoresizingMaskIntoConstraints = false
 
         loadingIndicator.hidesWhenStopped = true

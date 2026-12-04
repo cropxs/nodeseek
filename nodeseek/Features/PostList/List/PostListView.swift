@@ -328,6 +328,12 @@ final class PostListView: UIView {
             name: SpecialFollowKeywordStore.didChangeNotification,
             object: SpecialFollowKeywordStore.shared
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appAppearanceDidChange(_:)),
+            name: AppAppearanceSettings.didChangeNotification,
+            object: nil
+        )
 
         addSubview(tableView)
         addSubview(errorStackView)
@@ -381,6 +387,16 @@ final class PostListView: UIView {
             return
         }
         applyHomeLayoutStyleUpdate()
+    }
+
+    @objc private func appAppearanceDidChange(_ notification: Notification) {
+        guard Thread.isMainThread else {
+            DispatchQueue.main.async { [weak self] in
+                self?.appAppearanceDidChange(notification)
+            }
+            return
+        }
+        refreshVisibleAppearanceForCurrentTraits()
     }
 
     private func applyHomeLayoutStyleUpdate() {

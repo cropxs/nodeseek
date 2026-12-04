@@ -59,6 +59,7 @@ class PostListViewController: UIViewController {
     private var notificationUnreadCountObserver: NSObjectProtocol?
     private var appForegroundObserver: NSObjectProtocol?
     private var homeLayoutObserver: NSObjectProtocol?
+    private var appearanceObserver: NSObjectProtocol?
     private var tabScrollTrailingToSafeAreaConstraint: NSLayoutConstraint?
     private var tabScrollTrailingToSearchButtonConstraint: NSLayoutConstraint?
     var isSortToggleExpanded = false
@@ -282,6 +283,9 @@ class PostListViewController: UIViewController {
         if let homeLayoutObserver {
             NotificationCenter.default.removeObserver(homeLayoutObserver)
         }
+        if let appearanceObserver {
+            NotificationCenter.default.removeObserver(appearanceObserver)
+        }
     }
     
     // MARK: - Lifecycle
@@ -339,7 +343,7 @@ class PostListViewController: UIViewController {
         navigationItem.title = nil
         navigationItem.leftBarButtonItem = nil
         
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         pageContainerViewController.eventDelegate = self
         addChild(pageContainerViewController)
         let pageContainerView = pageContainerViewController.view!
@@ -601,7 +605,7 @@ class PostListViewController: UIViewController {
     }
 
     private func refreshAppearanceForCurrentTraits() {
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         compactTopButton.tintColor = .label
         categoryEditButton.tintColor = .label
         topSearchButton.tintColor = .label
@@ -613,13 +617,23 @@ class PostListViewController: UIViewController {
     }
 
     private func observeHomeLayoutSettings() {
-        guard homeLayoutObserver == nil else { return }
-        homeLayoutObserver = NotificationCenter.default.addObserver(
-            forName: HomePostLayoutSettings.didChangeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            self?.applyBarOpacitySettings()
+        if homeLayoutObserver == nil {
+            homeLayoutObserver = NotificationCenter.default.addObserver(
+                forName: HomePostLayoutSettings.didChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.applyBarOpacitySettings()
+            }
+        }
+        if appearanceObserver == nil {
+            appearanceObserver = NotificationCenter.default.addObserver(
+                forName: AppAppearanceSettings.didChangeNotification,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                self?.refreshAppearanceForCurrentTraits()
+            }
         }
     }
 
@@ -916,7 +930,7 @@ private final class PostListTopSearchGradientView: UIView {
 
     func updateColors() {
         guard let gradientLayer = layer as? CAGradientLayer else { return }
-        let backgroundColor = UIColor.systemBackground.resolvedColor(with: traitCollection)
+        let backgroundColor = ReadingColors.background.resolvedColor(with: traitCollection)
         gradientLayer.colors = [
             backgroundColor.withAlphaComponent(0).cgColor,
             backgroundColor.cgColor

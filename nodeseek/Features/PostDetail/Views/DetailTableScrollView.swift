@@ -145,7 +145,7 @@ private final class DetailTableCellView: UIView {
         onLinkTapped: @escaping (URL) -> Void
     ) {
         super.init(frame: .zero)
-        backgroundColor = isHeader ? .secondarySystemBackground : .systemBackground
+        backgroundColor = isHeader ? ReadingColors.secondaryBackground : ReadingColors.background
         layer.borderColor = UIColor.separator.cgColor
         layer.borderWidth = 1 / max(traitCollection.displayScale, 2)
 
@@ -338,7 +338,7 @@ private final class DetailTableImageView: UIImageView {
         self.onTapped = onTapped
         super.init(frame: .zero)
         DetailImageDimmingView.install(on: self)
-        backgroundColor = .secondarySystemBackground
+        backgroundColor = ReadingColors.secondaryBackground
         contentMode = .scaleAspectFit
         clipsToBounds = true
         isUserInteractionEnabled = true

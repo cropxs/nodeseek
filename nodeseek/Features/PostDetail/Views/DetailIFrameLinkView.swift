@@ -38,7 +38,7 @@ final class DetailIFrameLinkView: UIControl {
     }
 
     private func configureView() {
-        backgroundColor = .secondarySystemBackground
+        backgroundColor = ReadingColors.secondaryBackground
         layer.cornerRadius = 8
         layer.masksToBounds = true
         isAccessibilityElement = true

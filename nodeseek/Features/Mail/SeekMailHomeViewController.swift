@@ -38,7 +38,7 @@ final class SeekMailHomeViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         // 搜索框挂在导航栏上，结果直接显示在本页
         definesPresentationContext = true
         NotificationCenter.default.addObserver(

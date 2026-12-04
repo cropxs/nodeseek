@@ -36,7 +36,7 @@ final class DetailMarkdownPrototypeController: UIViewController, UIScrollViewDel
     override func viewDidLoad() {
         super.viewDidLoad()
         title = "TextKit"
-        view.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
         scroll.delegate = self
         view.addSubview(scroll)
         scroll.translatesAutoresizingMaskIntoConstraints = false

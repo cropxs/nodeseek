@@ -40,7 +40,7 @@ final class DetailSkeletonListCell: UICollectionViewCell {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = .systemBackground
+        contentView.backgroundColor = ReadingColors.background
         isAccessibilityElement = false
     }
 
@@ -118,7 +118,7 @@ final class DetailSkeletonListCell: UICollectionViewCell {
     }
 
     private func buildComment() {
-        card.backgroundColor = .secondarySystemBackground
+        card.backgroundColor = ReadingColors.secondaryBackground
         card.layer.cornerRadius = 8
         card.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(card)

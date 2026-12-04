@@ -15,7 +15,7 @@ final class PostListSortSettingsViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        tableView.backgroundColor = .systemGroupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         // 黑白主题：勾选标记等跟随 tableView 着色，不用系统蓝
         tableView.tintColor = .label
         tableView.accessibilityIdentifier = "settings-post-list-sort-table-view"

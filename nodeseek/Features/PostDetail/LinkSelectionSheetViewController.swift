@@ -40,8 +40,8 @@ final class LinkSelectionSheetViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemBackground
-        tableView.backgroundColor = .systemBackground
+        view.backgroundColor = ReadingColors.background
+        tableView.backgroundColor = ReadingColors.background
         tableView.separatorColor = .separator
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "LinkCandidateCell")
         tableView.tableHeaderView = makeHeaderView()
@@ -72,7 +72,7 @@ final class LinkSelectionSheetViewController: UITableViewController {
         configuration.imageProperties.tintColor = NodeSeekLinkStyle.color
         cell.contentConfiguration = configuration
         cell.accessoryType = .disclosureIndicator
-        cell.backgroundColor = .systemBackground
+        cell.backgroundColor = ReadingColors.background
         cell.selectionStyle = .default
         return cell
     }
@@ -87,7 +87,7 @@ final class LinkSelectionSheetViewController: UITableViewController {
 
     private func makeHeaderView() -> UIView {
         let container = UIView()
-        container.backgroundColor = .systemBackground
+        container.backgroundColor = ReadingColors.background
 
         let titleLabel = UILabel()
         titleLabel.text = "选择链接"

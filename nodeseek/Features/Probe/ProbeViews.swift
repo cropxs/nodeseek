@@ -38,8 +38,8 @@ enum ProbeStyle {
         return [5.0, 10, 25, 50].first { peak * 1.15 <= $0 } ?? 100
     }
 
-    static let card = UIColor.secondarySystemGroupedBackground
-    static let background = UIColor.systemGroupedBackground
+    static let card = ReadingColors.secondaryGroupedBackground
+    static let background = ReadingColors.groupedBackground
     static let cardRadius: CGFloat = 20
 
     static func mono(_ size: CGFloat, _ weight: UIFont.Weight = .regular) -> UIFont {

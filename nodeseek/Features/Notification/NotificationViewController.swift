@@ -92,7 +92,7 @@ final class NotificationViewController: UIViewController {
     }
 
     private func setupUI() {
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         configureNavigationItems()
         configureSegmentedControl()
         configureTableView()
@@ -109,7 +109,7 @@ final class NotificationViewController: UIViewController {
 
         let segmentedContainer = UIView()
         segmentedContainer.translatesAutoresizingMaskIntoConstraints = false
-        segmentedContainer.backgroundColor = UIColor.systemBackground
+        segmentedContainer.backgroundColor = ReadingColors.background
         segmentedContainer.addSubview(segmentedControl)
 
         view.addSubview(segmentedContainer)
@@ -182,7 +182,7 @@ final class NotificationViewController: UIViewController {
 
     private func configureTableView() {
         tableView.translatesAutoresizingMaskIntoConstraints = false
-        tableView.backgroundColor = UIColor.systemBackground
+        tableView.backgroundColor = ReadingColors.background
         tableView.separatorColor = .separator
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 82
@@ -711,7 +711,7 @@ private final class NotificationLoadingView: UIView {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = UIColor.systemBackground
+        backgroundColor = ReadingColors.background
 
         label.text = "加载中"
         label.font = .preferredFont(forTextStyle: .subheadline)

@@ -43,13 +43,13 @@ final class NoBounceWebView: WKWebView {
     private func configurePageBackground() {
         isOpaque = false
         backgroundColor = .clear
-        scrollView.backgroundColor = .systemBackground
+        scrollView.backgroundColor = ReadingColors.background
         updateUnderPageBackgroundColor()
     }
 
     private func updateUnderPageBackgroundColor() {
         if #available(iOS 15.0, *) {
-            underPageBackgroundColor = UIColor.systemBackground.resolvedColor(with: traitCollection)
+            underPageBackgroundColor = ReadingColors.background.resolvedColor(with: traitCollection)
         }
     }
 }

@@ -40,8 +40,8 @@ final class AccountSwitcherViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = AccountsL10n.text("切换账号")
-        view.backgroundColor = .systemGroupedBackground
-        tableView.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         tableView.tintColor = .label
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 64

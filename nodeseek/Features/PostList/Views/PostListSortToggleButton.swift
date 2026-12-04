@@ -19,7 +19,7 @@ final class PostListSortToggleButton: UIButton {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
         accessibilityIdentifier = "post-list-sort-toggle"
-        handle.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.9)
+        handle.backgroundColor = ReadingColors.secondaryBackground.withAlphaComponent(0.9)
         handle.isUserInteractionEnabled = false
         handle.layer.cornerRadius = 14
         handle.layer.cornerCurve = .continuous
@@ -71,7 +71,7 @@ final class PostListSortToggleButton: UIButton {
         }
         self.configuration = configuration
         titleLabel?.alpha = expanded ? 1 : 0
-        backgroundColor = expanded ? .secondarySystemBackground : .clear
+        backgroundColor = expanded ? ReadingColors.secondaryBackground : .clear
         layer.borderWidth = expanded ? 1 / UIScreen.main.scale : 0
         layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
         layer.shadowOpacity = expanded ? 0.12 : 0

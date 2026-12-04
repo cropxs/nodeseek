@@ -99,7 +99,7 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        contentView.backgroundColor = .systemBackground
+        contentView.backgroundColor = ReadingColors.background
         stack.axis = .vertical
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -132,7 +132,7 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         avatar.heightAnchor.constraint(equalToConstant: PostDetailContentLayout.avatarSize).isActive = true
         avatar.contentMode = .scaleAspectFill
         avatar.clipsToBounds = true
-        avatar.backgroundColor = .secondarySystemBackground
+        avatar.backgroundColor = ReadingColors.secondaryBackground
         avatar.layer.cornerRadius = PostDetailContentLayout.avatarCornerRadius
         avatar.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(showAuthor)))
         avatar.addInteraction(UIContextMenuInteraction(delegate: self))

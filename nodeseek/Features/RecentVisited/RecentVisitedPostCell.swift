@@ -29,7 +29,7 @@ final class RecentVisitedPostCell: UITableViewCell {
     private let avatarImageView: UIImageView = {
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFill
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = ReadingColors.secondaryBackground
         imageView.tintColor = .tertiaryLabel
         imageView.clipsToBounds = true
         imageView.layer.cornerRadius = 10
@@ -59,7 +59,7 @@ final class RecentVisitedPostCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundColor = UIColor.systemBackground
+        backgroundColor = ReadingColors.background
         accessoryType = .disclosureIndicator
         selectionStyle = .default
         contentView.addSubview(avatarImageView)

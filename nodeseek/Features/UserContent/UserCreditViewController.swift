@@ -36,8 +36,8 @@ final class UserCreditViewController: UIViewController, UITableViewDataSource, U
         appearance.titleTextAttributes = [.foregroundColor: ReadingColors.text]
         navigationItem.standardAppearance = appearance
         navigationItem.scrollEdgeAppearance = appearance
-        view.backgroundColor = UIColor.systemGroupedBackground
-        tableView.backgroundColor = UIColor.systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
+        tableView.backgroundColor = ReadingColors.groupedBackground
         tableView.accessibilityIdentifier = "credit-list"
         tableView.dataSource = self
         tableView.delegate = self

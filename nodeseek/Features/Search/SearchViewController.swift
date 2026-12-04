@@ -418,7 +418,7 @@ final class SearchViewController: UIViewController {
 
     private func setupUI() {
         title = NSLocalizedString("搜一搜", tableName: "Search", comment: "")
-        view.backgroundColor = UIColor.systemBackground
+        view.backgroundColor = ReadingColors.background
         keywordTextField.delegate = self
         keywordTextField.addTarget(self, action: #selector(keywordTextChanged), for: .editingChanged)
         listView.delegate = self

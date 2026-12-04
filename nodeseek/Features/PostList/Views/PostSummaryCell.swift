@@ -33,7 +33,7 @@ final class PostSummaryCell: UITableViewCell {
         imageView.contentMode = .scaleAspectFill
         imageView.layer.cornerRadius = 4
         imageView.layer.masksToBounds = true
-        imageView.backgroundColor = .secondarySystemBackground
+        imageView.backgroundColor = ReadingColors.secondaryBackground
         return imageView
     }()
 

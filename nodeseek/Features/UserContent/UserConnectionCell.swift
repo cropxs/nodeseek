@@ -13,7 +13,7 @@ final class UserConnectionCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = ReadingColors.secondaryGroupedBackground
         avatar.isUserInteractionEnabled = true
         avatar.addInteraction(UIContextMenuInteraction(delegate: self))
         avatar.contentMode = .scaleAspectFill

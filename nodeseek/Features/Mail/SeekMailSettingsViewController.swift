@@ -76,7 +76,7 @@ final class SeekMailSettingsViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = ReadingColors.groupedBackground
         tableView.dataSource = self
         tableView.delegate = self
         tableView.accessibilityIdentifier = "seek-mail-settings-list"
