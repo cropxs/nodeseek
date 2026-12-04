@@ -56,20 +56,25 @@ final class NodeSeekVoteAPIClient: NodeSeekVoteServing {
         let startedAt = Date()
         await cookieSession.prepareHTTPLoad()
         try Task.checkCancellation()
-        let (data, response) = try await httpLoad(Self.makeReadRequest(id: id))
-        try Task.checkCancellation()
-        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         let result: Data
-        if Self.needsWebViewFallback(data: data, response: response) {
-            AppLog.info(.service, "投票读取遇到验证，回退 WebView: id=\(id), status=\(response.statusCode)")
+        if CloudflareRoutingState.shared.shouldPreferWebView() {
             result = try await webRequest(.load(id))
         } else {
-            guard (200..<300).contains(response.statusCode) else {
-                if response.statusCode == 401 { throw VoteAuthenticationError.loginRequired }
-                let message = (try? JSONDecoder().decode(NodeSeekVoteResponse.self, from: data))?.message
-                throw NodeSeekVoteError(message: message ?? "无法读取投票，请稍后重新进入页面。")
+            let (data, response) = try await httpLoad(Self.makeReadRequest(id: id))
+            try Task.checkCancellation()
+            guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            if Self.needsWebViewFallback(data: data, response: response) {
+                AppLog.info(.service, "投票读取遇到验证，回退 WebView: id=\(id), status=\(response.statusCode)")
+                CloudflareRoutingState.shared.markPrimaryHitCloudflare()
+                result = try await webRequest(.load(id))
+            } else {
+                guard (200..<300).contains(response.statusCode) else {
+                    if response.statusCode == 401 { throw VoteAuthenticationError.loginRequired }
+                    let message = (try? JSONDecoder().decode(NodeSeekVoteResponse.self, from: data))?.message
+                    throw NodeSeekVoteError(message: message ?? "无法读取投票，请稍后重新进入页面。")
+                }
+                result = data
             }
-            result = data
         }
         try Task.checkCancellation()
         let decoded = try JSONDecoder().decode(NodeSeekVoteResponse.self, from: result)

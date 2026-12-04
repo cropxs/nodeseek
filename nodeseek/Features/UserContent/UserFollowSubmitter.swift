@@ -27,7 +27,9 @@ struct WebViewUserFollowSubmitter: UserFollowSubmitting {
 
     func submit(apiPath: String, bodyJSON: String, referer: URL) async throws {
         let startedAt = Date()
-        let object = try await withHiddenWebViewPageActionLoader(
+        let object = try await withHiddenWebViewPageActionScriptWithRecovery(
+            actionName: actionName,
+            referer: referer,
             logMessage: "准备通过隐藏 WebView 提交\(actionName): path=\(apiPath), referer=\(referer.absoluteString)"
         ) { loader in
             // 通知标记已读的脚本就是通用的「页面内 POST JSON」，这里直接复用

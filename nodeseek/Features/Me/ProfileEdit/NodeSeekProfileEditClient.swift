@@ -15,15 +15,30 @@ final class NodeSeekProfileEditClient: ProfileEditClienting {
     private let session: URLSession
     private let baseURL: URL
     private let fallbackSubmitter: UserFollowSubmitting
+    private let cookiePreparer: @Sendable () async -> Void
+    private let webFallback: (@MainActor (URLRequest) async throws -> (Int, Data))?
 
     init(
         session: URLSession = .shared,
         baseURL: URL = NodeSeekSite.baseURL,
-        fallbackSubmitter: UserFollowSubmitting? = nil
+        fallbackSubmitter: UserFollowSubmitting? = nil,
+        cookiePreparer: (@Sendable () async -> Void)? = nil,
+        webFallback: (@MainActor (URLRequest) async throws -> (Int, Data))? = { request in
+            try await WebViewAPIRequestExecutor.execute(request)
+        }
     ) {
         self.session = session
         self.baseURL = baseURL
         self.fallbackSubmitter = fallbackSubmitter ?? WebViewUserFollowSubmitter(actionName: "保存个人信息")
+        self.cookiePreparer = cookiePreparer ?? {
+            await Self.prepareDefaultHTTPLoad()
+        }
+        self.webFallback = webFallback
+    }
+
+    @MainActor
+    private static func prepareDefaultHTTPLoad() async {
+        await NodeSeekCookieSession().prepareHTTPLoad()
     }
 
     func loadIntroduction(uid: Int) async throws -> ProfileIntroduction {
@@ -33,9 +48,32 @@ final class NodeSeekProfileEditClient: ProfileEditClienting {
         components?.queryItems = [URLQueryItem(name: "readme", value: "1"), URLQueryItem(name: "signature", value: "1")]
         var request = URLRequest(url: components?.url ?? baseURL)
         WebRequestFingerprint.applyJSONHeaders(to: &request, referer: NodeSeekSite.profileSettingsURL)
-        let (data, response) = try await session.data(for: request)
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw UserContentClientError.httpStatus(http.statusCode)
+        await cookiePreparer()
+
+        var data = Data()
+        var statusCode = 0
+        let preferWebView = await MainActor.run {
+            CloudflareRoutingState.shared.shouldPreferWebView()
+        }
+        var shouldFallback = webFallback != nil && preferWebView
+
+        if !shouldFallback {
+            let (httpData, response) = try await session.data(for: request)
+            data = httpData
+            if let http = response as? HTTPURLResponse {
+                statusCode = http.statusCode
+                shouldFallback = webFallback != nil && WebViewAPIRequestExecutor.needsWebViewFallback(data: data, response: http)
+            }
+        }
+
+        if shouldFallback, let webFallback {
+            let fallbackResult = try await webFallback(request)
+            statusCode = fallbackResult.0
+            data = fallbackResult.1
+        }
+
+        if statusCode > 0, !(200..<300).contains(statusCode) {
+            throw UserContentClientError.httpStatus(statusCode)
         }
         let decoded = try JSONDecoder().decode(IntroductionResponse.self, from: data)
         guard decoded.success, let detail = decoded.detail else {
@@ -51,6 +89,19 @@ final class NodeSeekProfileEditClient: ProfileEditClienting {
             "signature": introduction.signature,
             "readme": introduction.readme
         ])
+        let preferWebView = await MainActor.run {
+            CloudflareRoutingState.shared.shouldPreferWebView()
+        }
+        if preferWebView {
+            try await fallbackSubmitter.submit(
+                apiPath: "/api/account/introduction",
+                bodyJSON: String(decoding: body, as: UTF8.self),
+                referer: baseURL
+            )
+            return
+        }
+
+        await cookiePreparer()
         var request = URLRequest(url: baseURL.appendingPathComponent("api/account/introduction"))
         request.httpMethod = "POST"
         WebRequestFingerprint.applyJSONHeaders(to: &request, referer: NodeSeekSite.profileSettingsURL)

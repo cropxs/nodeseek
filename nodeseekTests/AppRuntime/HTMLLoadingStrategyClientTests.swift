@@ -306,6 +306,18 @@ struct HTMLLoadingStrategyClientTests {
             finalURL: postURL,
             html: "<html><body><div id='nsk-head'>ok</div></body></html>"
         )) == false)
+        // 真实帖子/通知页面内嵌 Turnstile/cf_chl 脚本时，只要已有站内正文 DOM，绝不能误判成验证页并清空成 about:blank。
+        #expect(HiddenWebViewLoader.shouldClearPageAfterResolve(HTMLResponse(
+            statusCode: 200,
+            headers: [:],
+            finalURL: postURL,
+            html: "<html><body><div id=\"nsk-body\"><div class=\"cf-turnstile\"></div><script>window.cf_chl=1;</script></div></body></html>"
+        )) == false)
+        #expect(HiddenWebViewLoader.shouldResolveChallengeImmediately(
+            statusCode: 200,
+            url: postURL,
+            html: "<html><body><div id=\"nsk-body\">NodeSeek | security check</div></body></html>"
+        ) == false)
     }
 
     @Test func commentSubmissionChallengeRecoveryTargetsDefinitiveBlocksOnly() {

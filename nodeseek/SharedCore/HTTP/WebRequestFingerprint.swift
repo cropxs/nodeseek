@@ -117,6 +117,10 @@ enum WebRequestFingerprint {
     nonisolated static func applyImageHeaders(to request: inout URLRequest) {
         applyCommonHeaders(to: &request, includeReferer: true)
         request.setValue(imageAccept, forHTTPHeaderField: "Accept")
+        request.setValue("image", forHTTPHeaderField: "Sec-Fetch-Dest")
+        request.setValue("no-cors", forHTTPHeaderField: "Sec-Fetch-Mode")
+        let isSameOrigin = request.url.map(NodeSeekSite.isNodeSeekHost) ?? false
+        request.setValue(isSameOrigin ? "same-origin" : "cross-site", forHTTPHeaderField: "Sec-Fetch-Site")
     }
 
     nonisolated private static func applyCommonHeaders(to request: inout URLRequest, includeReferer: Bool) {

@@ -1119,6 +1119,9 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
         if let url, NodeSeekSite.isWarningHost(url) {
             return true
         }
+        guard !ChallengeDetector.containsUsableNodeSeekHTML(html) else {
+            return false
+        }
         return html.contains("不支持iOS的应用内嵌浏览器")
             || html.localizedCaseInsensitiveContains("NodeSeek | security check")
     }
@@ -1416,7 +1419,10 @@ final class HiddenWebViewLoader: NSObject, WKNavigationDelegate {
     }
 
     private static func isChallengePage(html: String) -> Bool {
-        ChallengeDetector.containsCloudflareChallengeHTML(html)
+        guard !ChallengeDetector.containsUsableNodeSeekHTML(html) else {
+            return false
+        }
+        return ChallengeDetector.containsCloudflareChallengeHTML(html)
     }
 
     private func resetForNextRequest() {

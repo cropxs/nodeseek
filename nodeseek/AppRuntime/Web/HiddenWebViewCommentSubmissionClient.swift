@@ -5,8 +5,11 @@
 
 import Foundation
 
-private protocol PostActionAutomationResult {
+private protocol PostActionAutomationResult: Sendable {
     var ok: Bool { get }
+    var statusCode: Int? { get }
+    var reason: String { get }
+    var body: String? { get }
 }
 
 extension CommentAutomationResponse: PostActionAutomationResult {}
@@ -98,34 +101,90 @@ enum HiddenWebViewPageActionScheduler {
         HiddenWebViewLoader.releaseLoader(for: channel)
     }
 
+    static func isChallengeRejection(statusCode: Int?, reason: String, body: String?) -> Bool {
+        if reason == "challenge" {
+            return true
+        }
+        if statusCode == 403 || statusCode == 503 {
+            return true
+        }
+        if statusCode == 500,
+           let body,
+           !ChallengeDetector.containsUsableNodeSeekHTML(body),
+           ChallengeDetector.containsCloudflareChallengeHTML(body)
+            || HTMLPayloadInspector.looksLikeHTMLPayload(Data(body.utf8)) {
+            return true
+        }
+        return false
+    }
+
+    @MainActor
+    static func runWithRecovery<Result>(
+        actionName: String,
+        referer: URL,
+        shouldRecover: @MainActor (Result) -> Bool,
+        attempt: @MainActor () async throws -> Result
+    ) async throws -> Result {
+        let initial = try await attempt()
+        guard shouldRecover(initial) else {
+            return initial
+        }
+
+        AppLog.warning(.webView, "\(actionName)命中安全检查，清理临时状态后静默重试")
+        await resetChallengeStateBeforeRetry()
+        let cleanRetry = try await attempt()
+        guard shouldRecover(cleanRetry) else {
+            return cleanRetry
+        }
+
+        AppLog.warning(.webView, "\(actionName)静默重试仍命中安全检查，触发交互式 Cloudflare 验证")
+        let solved = await CloudflareChallengeCoordinator.shared.solveIfNeeded(for: referer)
+        guard solved else {
+            return cleanRetry
+        }
+        await resetChallengeStateBeforeRetry()
+        return try await attempt()
+    }
+
+    @MainActor
+    private static func resetChallengeStateBeforeRetry() async {
+        CloudflareRoutingState.shared.markPrimaryHitCloudflare()
+        await NodeSeekCookieSession().clearTransientChallengeCookies()
+        HiddenWebViewPostActionPageScheduler.invalidatePreparedPage()
+        HiddenWebViewPageActionScheduler.invalidatePreparedPage()
+    }
+
     fileprivate static var lockAndChannel: (HiddenWebViewRequestLock, HiddenWebViewChannel) {
         (requestLock, channel)
     }
 }
 
-private struct HiddenWebViewPostActionSubmitter {
+private struct HiddenWebViewPostActionSubmitter: Sendable {
     let timeoutInterval: TimeInterval
 
     func submit<Response: PostActionAutomationResult>(
         referer: URL,
         actionName: String,
         logMessage: String,
-        operation: @MainActor (HiddenWebViewLoader) async throws -> Response
+        operation: @MainActor @Sendable @escaping (HiddenWebViewLoader) async throws -> Response
     ) async throws -> Response {
-        try await withPostActionHiddenWebViewLoader(logMessage: logMessage) { loader in
-            let response = try await operation(loader)
-            HiddenWebViewPostActionPageScheduler.refreshAfterSuccessfulAction(
-                pageURL: referer,
-                timeoutInterval: timeoutInterval,
-                actionName: actionName,
-                succeeded: response.ok
-            )
-            return response
+        try await HiddenWebViewPageActionScheduler.runWithRecovery(
+            actionName: actionName,
+            referer: referer,
+            shouldRecover: { response in
+                HiddenWebViewPageActionScheduler.isChallengeRejection(
+                    statusCode: response.statusCode,
+                    reason: response.reason,
+                    body: response.body
+                )
+            }
+        ) {
+            try await withPostActionHiddenWebViewLoader(logMessage: logMessage, operation: operation)
         }
     }
 }
 
-struct HiddenWebViewCommentSubmissionClient {
+struct HiddenWebViewCommentSubmissionClient: Sendable {
     private let timeoutInterval: TimeInterval
 
     init(timeoutInterval: TimeInterval = 20) {
@@ -135,25 +194,13 @@ struct HiddenWebViewCommentSubmissionClient {
     func submitComment(postID: Int, content: String, referer: URL) async throws -> CommentAutomationResponse {
         let startedAt = Date()
         AppLog.info(.webView, "HiddenWebViewCommentSubmissionClient 收到评论提交: postID=\(postID), contentLength=\(content.count), timeout=\(Int(timeoutInterval))s")
-        let initial = try await submitCommentAttempt(postID: postID, content: content, referer: referer, startedAt: startedAt)
-        guard Self.shouldRecoverFromChallenge(initial) else {
-            return initial
+        return try await HiddenWebViewPageActionScheduler.runWithRecovery(
+            actionName: "评论提交(postID=\(postID))",
+            referer: referer,
+            shouldRecover: Self.shouldRecoverFromChallenge
+        ) {
+            try await submitCommentAttempt(postID: postID, content: content, referer: referer, startedAt: startedAt)
         }
-
-        AppLog.warning(.webView, "评论提交命中安全检查，清理临时状态后静默重拉页面重试: postID=\(postID), status=\(initial.statusCode.map(String.init) ?? "nil"), reason=\(initial.reason)")
-        await resetChallengeStateBeforeRetry()
-        let cleanRetry = try await submitCommentAttempt(postID: postID, content: content, referer: referer, startedAt: startedAt)
-        guard Self.shouldRecoverFromChallenge(cleanRetry) else {
-            return cleanRetry
-        }
-
-        AppLog.warning(.webView, "评论提交静默重试仍命中安全检查，触发交互式 Cloudflare 验证: postID=\(postID)")
-        let solved = await CloudflareChallengeCoordinator.shared.solveIfNeeded(for: referer)
-        guard solved else {
-            return cleanRetry
-        }
-        await resetChallengeStateBeforeRetry()
-        return try await submitCommentAttempt(postID: postID, content: content, referer: referer, startedAt: startedAt)
     }
 
     private func submitCommentAttempt(
@@ -176,32 +223,16 @@ struct HiddenWebViewCommentSubmissionClient {
         }
     }
 
-    @MainActor
-    private func resetChallengeStateBeforeRetry() async {
-        CloudflareRoutingState.shared.markPrimaryHitCloudflare()
-        await NodeSeekCookieSession().clearTransientChallengeCookies()
-        HiddenWebViewPostActionPageScheduler.invalidatePreparedPage()
-        HiddenWebViewPageActionScheduler.invalidatePreparedPage()
-    }
-
     static func shouldRecoverFromChallenge(_ response: CommentAutomationResponse) -> Bool {
-        if response.reason == "challenge" {
-            return true
-        }
-        if response.statusCode == 403 || response.statusCode == 503 {
-            return true
-        }
-        if response.statusCode == 500,
-           let body = response.body,
-           ChallengeDetector.containsCloudflareChallengeHTML(body)
-            || HTMLPayloadInspector.looksLikeHTMLPayload(Data(body.utf8)) {
-            return true
-        }
-        return false
+        HiddenWebViewPageActionScheduler.isChallengeRejection(
+            statusCode: response.statusCode,
+            reason: response.reason,
+            body: response.body
+        )
     }
 }
 
-struct HiddenWebViewPostCollectionClient {
+struct HiddenWebViewPostCollectionClient: Sendable {
     private let timeoutInterval: TimeInterval
     private let actionSubmitter: HiddenWebViewPostActionSubmitter
 
@@ -226,7 +257,7 @@ struct HiddenWebViewPostCollectionClient {
     }
 }
 
-struct HiddenWebViewCommentUpvoteClient {
+struct HiddenWebViewCommentUpvoteClient: Sendable {
     private let timeoutInterval: TimeInterval
     private let actionSubmitter: HiddenWebViewPostActionSubmitter
 
@@ -251,7 +282,7 @@ struct HiddenWebViewCommentUpvoteClient {
     }
 }
 
-struct HiddenWebViewPostUpvoteClient {
+struct HiddenWebViewPostUpvoteClient: Sendable {
     private let timeoutInterval: TimeInterval
     private let actionSubmitter: HiddenWebViewPostActionSubmitter
 
@@ -276,7 +307,7 @@ struct HiddenWebViewPostUpvoteClient {
     }
 }
 
-struct HiddenWebViewCommentChickenLegClient {
+struct HiddenWebViewCommentChickenLegClient: Sendable {
     private let timeoutInterval: TimeInterval
     private let actionSubmitter: HiddenWebViewPostActionSubmitter
 
@@ -301,7 +332,7 @@ struct HiddenWebViewCommentChickenLegClient {
     }
 }
 
-struct HiddenWebViewPostChickenLegClient {
+struct HiddenWebViewPostChickenLegClient: Sendable {
     private let timeoutInterval: TimeInterval
     private let actionSubmitter: HiddenWebViewPostActionSubmitter
 
@@ -326,7 +357,7 @@ struct HiddenWebViewPostChickenLegClient {
     }
 }
 
-struct HiddenWebViewCommentDislikeClient {
+struct HiddenWebViewCommentDislikeClient: Sendable {
     private let timeoutInterval: TimeInterval
     private let actionSubmitter: HiddenWebViewPostActionSubmitter
 
@@ -351,7 +382,7 @@ struct HiddenWebViewCommentDislikeClient {
     }
 }
 
-struct HiddenWebViewPostDislikeClient {
+struct HiddenWebViewPostDislikeClient: Sendable {
     private let timeoutInterval: TimeInterval
     private let actionSubmitter: HiddenWebViewPostActionSubmitter
 
@@ -373,6 +404,28 @@ struct HiddenWebViewPostDislikeClient {
                 timeoutInterval: timeoutInterval
             )
         }
+    }
+}
+
+@MainActor
+func withHiddenWebViewPageActionScriptWithRecovery(
+    actionName: String,
+    referer: URL,
+    logMessage: String,
+    operation: @MainActor (HiddenWebViewLoader) async throws -> [String: Any]
+) async throws -> [String: Any] {
+    try await HiddenWebViewPageActionScheduler.runWithRecovery(
+        actionName: actionName,
+        referer: referer,
+        shouldRecover: { object in
+            HiddenWebViewPageActionScheduler.isChallengeRejection(
+                statusCode: (object["statusCode"] as? NSNumber)?.intValue ?? object["statusCode"] as? Int,
+                reason: object["reason"] as? String ?? "",
+                body: object["body"] as? String
+            )
+        }
+    ) {
+        try await withHiddenWebViewPageActionLoader(logMessage: logMessage, operation: operation)
     }
 }
 

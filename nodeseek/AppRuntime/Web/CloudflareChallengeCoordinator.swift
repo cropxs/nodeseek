@@ -255,9 +255,10 @@ final class CloudflareChallengeViewController: UIViewController, WKNavigationDel
         guard let html = try? await webView.evaluateJavaScript("document.documentElement.outerHTML") as? String else {
             return
         }
-        let isChallenge = ChallengeDetector.containsCloudflareChallengeHTML(html)
+        // 正常 NodeSeek 页面源码里也会内嵌 Turnstile/cf_chl 脚本，不能再用全页关键词误判仍在挑战页；
+        // 只要在非 warning 域名上出现了站内正文 DOM，就说明验证已通过。
         let isUsable = ChallengeDetector.containsUsableNodeSeekHTML(html)
-        if !isChallenge && isUsable {
+        if isUsable && !NodeSeekSite.isWarningHost(currentURL) {
             finish(solved: true, alreadyDismissed: false)
         }
     }
