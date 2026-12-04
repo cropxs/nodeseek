@@ -5,7 +5,7 @@
 
 import UIKit
 
-/// 多 Tab 模式首页的悬浮发帖按钮：玻璃胶囊 + 图标与“发帖”文字。
+/// 多 Tab 模式首页的悬浮发帖按钮：玻璃圆形按钮 + 编辑图标。
 /// iOS 26 起用系统液态玻璃，与底部 Tab 栏同一质感；更早系统用模糊材质模拟。
 final class PostListComposeButton: UIButton {
     static let height: CGFloat = 44
@@ -25,16 +25,9 @@ final class PostListComposeButton: UIButton {
         configuration.baseForegroundColor = .label
         configuration.image = UIImage(
             systemName: "square.and.pencil",
-            withConfiguration: UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
         )
-        configuration.imagePadding = 6
-        configuration.title = "发帖"
-        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
-            var outgoing = incoming
-            outgoing.font = .systemFont(ofSize: 15, weight: .semibold)
-            return outgoing
-        }
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 18)
+        configuration.contentInsets = .zero
         self.configuration = configuration
         accessibilityIdentifier = "post-list-compose-button"
         accessibilityLabel = "发帖"

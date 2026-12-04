@@ -26,57 +26,40 @@ final class PostListSortSettingsViewController: UITableViewController {
         tableView.reloadData()
     }
 
-    override func numberOfSections(in tableView: UITableView) -> Int { 2 }
+    override func numberOfSections(in tableView: UITableView) -> Int { 1 }
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        section == 0 ? 1 : PostListSortMode.allCases.count
+        PostListSortMode.allCases.count
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        section == 0 ? nil : "首页帖子列表接口"
+        "首页帖子列表接口"
     }
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        section == 0 ? nil : "默认使用“新评论”（?sortBy=replyTime），切换后回到首页将按所选接口重新加载。"
+        "默认使用“新评论”（?sortBy=replyTime），切换后回到首页将按所选接口重新加载。"
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let cell = UITableViewCell(style: indexPath.section == 0 ? .default : .subtitle, reuseIdentifier: nil)
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
         var content = cell.defaultContentConfiguration()
         content.textProperties.color = ReadingColors.text
-        if indexPath.section == 0 {
-            content.text = NSLocalizedString("sort.show", tableName: "PostList", comment: "")
-            let toggle = UISwitch()
-            toggle.accessibilityLabel = content.text
-            toggle.accessibilityIdentifier = "settings-post-list-sort-show-switch"
-            toggle.isOn = store.showsHomeControl
-            toggle.addTarget(self, action: #selector(visibilityChanged(_:)), for: .valueChanged)
-            cell.accessoryView = toggle
-            cell.selectionStyle = .none
-            cell.accessibilityIdentifier = "settings-post-list-sort-show-cell"
-        } else {
-            let mode = PostListSortMode.allCases[indexPath.row]
-            content.text = mode.accessibilityTitle
-            content.secondaryText = mode == .replyTime
-                ? "按最新回复排序 · ?sortBy=replyTime（默认）"
-                : "按发帖时间排序 · ?sortBy=postTime"
-            content.secondaryTextProperties.color = .secondaryLabel
-            cell.accessoryType = mode == store.sortMode ? .checkmark : .none
-            if mode == store.sortMode { cell.accessibilityTraits.insert(.selected) }
-            cell.accessibilityIdentifier = "settings-post-list-sort-mode-\(mode.rawValue)"
-        }
+        let mode = PostListSortMode.allCases[indexPath.row]
+        content.text = mode.accessibilityTitle
+        content.secondaryText = mode == .replyTime
+            ? "按最新回复排序 · ?sortBy=replyTime（默认）"
+            : "按发帖时间排序 · ?sortBy=postTime"
+        content.secondaryTextProperties.color = .secondaryLabel
+        cell.accessoryType = mode == store.sortMode ? .checkmark : .none
+        if mode == store.sortMode { cell.accessibilityTraits.insert(.selected) }
+        cell.accessibilityIdentifier = "settings-post-list-sort-mode-\(mode.rawValue)"
         cell.contentConfiguration = content
         return cell
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        guard indexPath.section == 1 else { return }
         store.sortMode = PostListSortMode.allCases[indexPath.row]
-        tableView.reloadSections(IndexSet(integer: 1), with: .none)
-    }
-
-    @objc private func visibilityChanged(_ sender: UISwitch) {
-        store.showsHomeControl = sender.isOn
+        tableView.reloadSections(IndexSet(integer: 0), with: .none)
     }
 }

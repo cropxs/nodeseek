@@ -302,23 +302,18 @@ struct SettingsViewControllerTests {
         let table = try #require(controller.tableView)
         #expect(table.tintColor == .label)
         #expect(table.accessibilityIdentifier == "settings-post-list-sort-table-view")
-        let switchRow = controller.tableView(table, cellForRowAt: IndexPath(row: 0, section: 0))
-        let toggle = try #require(switchRow.accessoryView as? UISwitch)
-        #expect(toggle.accessibilityIdentifier == "settings-post-list-sort-show-switch")
-        #expect(toggle.isOn)
-        toggle.isOn = false
-        toggle.sendActions(for: .valueChanged)
-        let postRow = IndexPath(row: 0, section: 1)
+        #expect(controller.numberOfSections(in: table) == 1)
+        #expect(store.sortMode == .replyTime)
+        let postRow = IndexPath(row: 0, section: 0)
         controller.tableView(table, didSelectRowAt: postRow)
         let reopenedStore = PostListSortPreferenceStore(userDefaults: defaults)
-        #expect(!reopenedStore.showsHomeControl)
         #expect(reopenedStore.sortMode == .postTime)
         #expect(controller.tableView(table, cellForRowAt: postRow).accessoryType == .checkmark)
         reopenedStore.sortMode = .replyTime
         controller.beginAppearanceTransition(true, animated: false)
         controller.endAppearanceTransition()
         #expect(controller.tableView(table, cellForRowAt: postRow).accessoryType == .none)
-        #expect(controller.tableView(table, cellForRowAt: IndexPath(row: 1, section: 1)).accessoryType == .checkmark)
+        #expect(controller.tableView(table, cellForRowAt: IndexPath(row: 1, section: 0)).accessoryType == .checkmark)
     }
 
     @Test func settingsPageShowsHomeSortSummaryAndPushesSortSettingsWithInjectedStore() throws {
@@ -347,7 +342,7 @@ struct SettingsViewControllerTests {
         let pushed = try #require(navigationController.topViewController as? PostListSortSettingsViewController)
         pushed.loadViewIfNeeded()
         let pushedTable = try #require(pushed.tableView)
-        pushed.tableView(pushedTable, didSelectRowAt: IndexPath(row: 1, section: 1))
+        pushed.tableView(pushedTable, didSelectRowAt: IndexPath(row: 1, section: 0))
         #expect(sortStore.sortMode == .replyTime)
 
         viewController.viewWillAppear(false)

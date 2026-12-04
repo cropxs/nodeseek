@@ -30,7 +30,7 @@ final class PostListSortPreferenceStore: PostListSortPreferenceStoring {
     }
 
     var showsHomeControl: Bool {
-        get { userDefaults.object(forKey: showsHomeControlStorageKey) as? Bool ?? true }
+        get { false }
         set { userDefaults.set(newValue, forKey: showsHomeControlStorageKey) }
     }
 

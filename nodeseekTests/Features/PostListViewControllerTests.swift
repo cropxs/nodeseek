@@ -57,47 +57,15 @@ struct PostListViewControllerTests {
         #expect(viewController.view.firstButton(accessibilityIdentifier: "post-list-compose-button") == nil)
     }
 
-    @Test func sortToggleButtonPeeksFromRightAndExpandsOnTap() throws {
+    @Test func sortToggleButtonIsRemovedFromHomeHierarchy() {
         let presenter = SpyPostListPresenter()
         let viewController = makePostListViewController(presenter: presenter)
         viewController.loadViewIfNeeded()
         viewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-
-        viewController.renderSortMode(.replyTime)
         viewController.view.layoutIfNeeded()
 
-        let button = try #require(viewController.view.firstButton(accessibilityIdentifier: "post-list-sort-toggle"))
-        #expect(button.title(for: .normal) == nil)
-        #expect(button.backgroundColor == .clear)
-        #expect(button.bounds.size == CGSize(width: 44, height: 44))
-        var buttonFrame = button.convert(button.bounds, to: viewController.view)
-        #expect(buttonFrame.maxX == viewController.view.bounds.maxX)
-        #expect(buttonFrame.maxY == viewController.view.bounds.maxY - 80)
-        let innerPoint = CGPoint(x: buttonFrame.minX + 2, y: buttonFrame.midY)
-        #expect(viewController.view.hitTest(innerPoint, with: nil) === button)
-
-        let animationsWereEnabled = UIView.areAnimationsEnabled
-        UIView.setAnimationsEnabled(false)
-        button.sendActions(for: .touchUpInside)
-        viewController.view.layoutIfNeeded()
-        UIView.setAnimationsEnabled(animationsWereEnabled)
-        buttonFrame = button.convert(button.bounds, to: viewController.view)
-
-        #expect(button.configuration?.title == PostListSortMode.replyTime.accessibilityTitle)
-        #expect(button.configuration?.titleLineBreakMode == .byTruncatingTail)
-        #expect(button.layer.borderWidth > 0)
-        #expect(button.layer.shadowOpacity > 0)
-        #expect(button.alpha == 1)
-        #expect(button.bounds.width > 44)
-        #expect(button.configuration?.titleTextAttributesTransformer != nil)
-        #expect(button.intrinsicContentSize.width <= button.bounds.width)
-        #expect(abs(buttonFrame.maxX - viewController.view.bounds.maxX) < 0.5)
-
-        viewController.renderSortMode(.postTime)
-        #expect(button.configuration?.title == PostListSortMode.postTime.accessibilityTitle)
-        #expect(button.bounds.width > 44)
-        #expect(button.intrinsicContentSize.width <= button.bounds.width)
-        #expect(viewController.sortToggleButton.expandedWidth(for: String(repeating: "超长排序文案", count: 20), maxWidth: 320) <= 320)
+        #expect(viewController.view.firstButton(accessibilityIdentifier: "post-list-sort-toggle") == nil)
+        #expect(viewController.view.firstView(accessibilityIdentifier: "post-list-floating-sort-toggle") == nil)
     }
 
     @Test func homeSortHintResetsOnNextLaunch() throws {
@@ -112,65 +80,6 @@ struct PostListViewControllerTests {
         let nextLaunch = PostListSortPreferenceStore(userDefaults: defaults)
         #expect(!nextLaunch.hasSeenHomeSortHint)
         #expect(nextLaunch.sortMode == .postTime)
-    }
-
-    @Test func firstLoadedHomePreviewsCurrentSortOnceThenCollapses() async throws {
-        let store = InMemoryPostListSortPreferenceStore()
-        store.sortMode = .postTime
-        let page = makePostListViewController(presenter: SpyPostListPresenter(), sortPreferenceStore: store)
-        page.loadViewIfNeeded()
-        page.renderSortMode(.postTime)
-        let container = page.pageContainerViewController
-        page.postPageContainerViewController(container, didLoadFirstPageFor: .all)
-        #expect(!store.hasSeenHomeSortHint)
-
-        page.beginAppearanceTransition(true, animated: false)
-        page.endAppearanceTransition()
-        #expect(page.isSortToggleExpanded)
-        #expect(page.sortToggleButton.configuration?.title == PostListSortMode.postTime.accessibilityTitle)
-        #expect(store.sortMode == .postTime)
-        #expect(store.hasSeenHomeSortHint)
-
-        try await Task.sleep(nanoseconds: 1_650_000_000)
-        #expect(!page.isSortToggleExpanded)
-        page.postPageContainerViewController(container, didLoadFirstPageFor: .all)
-        #expect(!page.isSortToggleExpanded)
-    }
-
-    @Test func sortToggleButtonVisibilityFollowsPreferenceStoreAndRefreshesOnAppear() throws {
-        let sortStore = InMemoryPostListSortPreferenceStore()
-        sortStore.showsHomeControl = false
-        let viewController = makePostListViewController(
-            presenter: SpyPostListPresenter(),
-            sortPreferenceStore: sortStore
-        )
-        viewController.loadViewIfNeeded()
-        viewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        viewController.view.layoutIfNeeded()
-
-        let floatingContainer = try #require(
-            viewController.view.firstView(accessibilityIdentifier: "post-list-floating-sort-toggle")
-        )
-        let button = try #require(viewController.view.firstButton(accessibilityIdentifier: "post-list-sort-toggle"))
-        #expect(floatingContainer.isHidden == true)
-
-        sortStore.showsHomeControl = true
-        viewController.beginAppearanceTransition(true, animated: false)
-        viewController.endAppearanceTransition()
-        #expect(floatingContainer.isHidden == false)
-
-        let animationsWereEnabled = UIView.areAnimationsEnabled
-        UIView.setAnimationsEnabled(false)
-        defer { UIView.setAnimationsEnabled(animationsWereEnabled) }
-        button.sendActions(for: .touchUpInside)
-        viewController.view.layoutIfNeeded()
-        #expect(viewController.isSortToggleExpanded == true)
-
-        sortStore.showsHomeControl = false
-        viewController.beginAppearanceTransition(true, animated: false)
-        viewController.endAppearanceTransition()
-        #expect(floatingContainer.isHidden == true)
-        #expect(viewController.isSortToggleExpanded == false)
     }
 
     @Test func topNavigationUsesDenseReadingTabStyle() throws {
@@ -329,94 +238,6 @@ struct PostListViewControllerTests {
         viewController.endAppearanceTransition()
         #expect(searchButton.isHidden == false)
         #expect(gradientView.isHidden == false)
-    }
-
-    @Test func sortToggleButtonIsHostedInDraggableFloatingContainer() throws {
-        let presenter = SpyPostListPresenter()
-        let viewController = makePostListViewController(presenter: presenter)
-        viewController.loadViewIfNeeded()
-        viewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        viewController.view.layoutIfNeeded()
-
-        let floatingContainer = try #require(
-            viewController.view.firstView(accessibilityIdentifier: "post-list-floating-sort-toggle") as? FloatingControlContainerView
-        )
-        let sortToggleButton = try #require(viewController.view.firstButton(accessibilityIdentifier: "post-list-sort-toggle"))
-        let panGesture = try #require(sortToggleButton.gestureRecognizers?.first { $0 is UIPanGestureRecognizer })
-
-        #expect(panGesture.view === sortToggleButton)
-        #expect(panGesture.cancelsTouchesInView)
-        #expect(sortToggleButton.superview === floatingContainer)
-        #expect(floatingContainer.translatesAutoresizingMaskIntoConstraints == true)
-        #expect(
-            viewController.view.constraints.contains {
-                let referencesFloatingContainer = ($0.firstItem as? UIView) === floatingContainer
-                    || ($0.secondItem as? UIView) === floatingContainer
-                let isAutoresizingMaskConstraint = String(describing: type(of: $0)).contains("NSAutoresizingMaskLayoutConstraint")
-                return referencesFloatingContainer && !isAutoresizingMaskConstraint
-            } == false
-        )
-        #expect(sortToggleButton.bounds.height == 44)
-        #expect(sortToggleButton.bounds.width == 44)
-        let sortToggleFrame = sortToggleButton.convert(sortToggleButton.bounds, to: viewController.view)
-        #expect(sortToggleFrame.maxX == viewController.view.bounds.maxX)
-        #expect(abs(floatingContainer.floatingEdgeInsets.top - viewController.pageContainerViewController.view.frame.minY) < 1)
-        #expect(floatingContainer.floatingEdgeInsets.bottom >= viewController.view.safeAreaInsets.bottom)
-        #expect(floatingContainer.floatingEdgeInsets.right == 0)
-
-        floatingContainer.frame.origin.y = 0
-        floatingContainer.updateFloatingEdgeInsets(
-            in: viewController.view,
-            topBoundary: viewController.pageContainerViewController.view.frame.minY
-        )
-        #expect(floatingContainer.frame.minY >= viewController.pageContainerViewController.view.frame.minY)
-
-        floatingContainer.frame.origin.y = viewController.view.bounds.maxY
-        floatingContainer.updateFloatingEdgeInsets(
-            in: viewController.view,
-            topBoundary: viewController.pageContainerViewController.view.frame.minY
-        )
-        #expect(floatingContainer.frame.maxY <= viewController.view.safeAreaLayoutGuide.layoutFrame.maxY)
-
-        floatingContainer.frame.origin.x = 0
-        floatingContainer.floatingViewDidEndDragging(panGestureRecognizer: UIPanGestureRecognizer())
-        #expect(sortToggleButton.layer.maskedCorners == [.layerMaxXMinYCorner, .layerMaxXMaxYCorner])
-    }
-
-    @Test func sortToggleButtonRestoresLastDraggedPosition() throws {
-        let positionStore = InMemoryFloatingControlPositionStore()
-        let firstViewController = makePostListViewController(
-            presenter: SpyPostListPresenter(),
-            floatingPositionStore: positionStore
-        )
-        firstViewController.loadViewIfNeeded()
-        firstViewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        firstViewController.view.layoutIfNeeded()
-
-        let firstContainer = try #require(
-            firstViewController.view.firstView(accessibilityIdentifier: "post-list-floating-sort-toggle") as? FloatingControlContainerView
-        )
-        let topBoundary = firstViewController.pageContainerViewController.view.frame.minY
-        firstContainer.frame.origin.x = 0
-        firstContainer.frame.origin.y = topBoundary + 96
-        firstContainer.floatingViewDidEndDragging(panGestureRecognizer: UIPanGestureRecognizer())
-
-        let secondViewController = makePostListViewController(
-            presenter: SpyPostListPresenter(),
-            floatingPositionStore: positionStore
-        )
-        secondViewController.loadViewIfNeeded()
-        secondViewController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
-        secondViewController.view.layoutIfNeeded()
-
-        let restoredContainer = try #require(
-            secondViewController.view.firstView(accessibilityIdentifier: "post-list-floating-sort-toggle") as? FloatingControlContainerView
-        )
-        let restoredButton = try #require(secondViewController.view.firstButton(accessibilityIdentifier: "post-list-sort-toggle"))
-
-        #expect(abs(restoredContainer.frame.minX) < 0.5)
-        #expect(abs(restoredContainer.frame.minY - firstContainer.frame.minY) < 1)
-        #expect(restoredButton.layer.maskedCorners == [.layerMaxXMinYCorner, .layerMaxXMaxYCorner])
     }
 
     @Test func tappingSelectedCategoryRequestsFirstPageReload() throws {

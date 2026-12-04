@@ -352,27 +352,15 @@ class PostListViewController: UIViewController {
         categoryEditButton.addTarget(self, action: #selector(categoryEditButtonTapped), for: .touchUpInside)
         topSearchButton.addTarget(self, action: #selector(topSearchButtonTapped), for: .touchUpInside)
         sortToggleButton.addTarget(self, action: #selector(sortToggleButtonTapped), for: .touchUpInside)
-        floatingSortToggleContainer.onAdsorbedEdgeChanged = { [weak self] edge in
-            self?.sortToggleButton.applyDockedEdge(edge)
-        }
-        floatingSortToggleContainer.hostControl(sortToggleButton)
         view.addSubview(pageContainerView)
         if layout == .reading {
             view.addSubview(compactTopButton)
         }
-        view.addSubview(sortToggleAnchorView)
-        view.addSubview(floatingSortToggleContainer)
         view.addSubview(tabScrollView)
         view.addSubview(topSearchGradientView)
         view.addSubview(topSearchButton)
         tabScrollView.addSubview(tabStackView)
 
-        let sortToggleTrailingConstraint = sortToggleAnchorView.trailingAnchor.constraint(
-            equalTo: view.safeAreaLayoutGuide.trailingAnchor
-        )
-        let sortToggleWidthConstraint = sortToggleAnchorView.widthAnchor.constraint(
-            equalToConstant: PostListSortToggleButton.collapsedWidth
-        )
         let tabScrollTrailingToSafeAreaConstraint = tabScrollView.trailingAnchor.constraint(
             equalTo: view.safeAreaLayoutGuide.trailingAnchor,
             constant: -8
@@ -380,9 +368,6 @@ class PostListViewController: UIViewController {
         let tabScrollTrailingToSearchButtonConstraint = tabScrollView.trailingAnchor.constraint(
             equalTo: topSearchButton.leadingAnchor
         )
-        let sortToggleHeightConstraint = sortToggleAnchorView.heightAnchor.constraint(equalToConstant: 44)
-        self.sortToggleHeightConstraint = sortToggleHeightConstraint
-        self.sortToggleWidthConstraint = sortToggleWidthConstraint
         self.tabScrollTrailingToSafeAreaConstraint = tabScrollTrailingToSafeAreaConstraint
         self.tabScrollTrailingToSearchButtonConstraint = tabScrollTrailingToSearchButtonConstraint
         tabScrollTrailingToSearchButtonConstraint.isActive = false
@@ -405,14 +390,6 @@ class PostListViewController: UIViewController {
             topSearchGradientView.topAnchor.constraint(equalTo: topSearchButton.topAnchor),
             topSearchGradientView.widthAnchor.constraint(equalToConstant: TopBarLayout.searchFadeWidth),
             topSearchGradientView.heightAnchor.constraint(equalTo: topSearchButton.heightAnchor),
-
-            sortToggleTrailingConstraint,
-            sortToggleAnchorView.bottomAnchor.constraint(
-                equalTo: view.safeAreaLayoutGuide.bottomAnchor,
-                constant: -FloatingControlLayout.sortToggleBottomInset
-            ),
-            sortToggleWidthConstraint,
-            sortToggleHeightConstraint,
 
             tabScrollTrailingToSafeAreaConstraint,
             tabScrollView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: TopBarLayout.topOffset),
@@ -498,11 +475,7 @@ class PostListViewController: UIViewController {
     }
 
     private func showHomeSortHintIfNeeded() {
-        guard isHomeVisible, hasLoadedHomeContent, sortPreferenceStore.showsHomeControl,
-              !sortPreferenceStore.hasSeenHomeSortHint else { return }
-        sortPreferenceStore.hasSeenHomeSortHint = true
-        setSortToggleExpanded(true, animated: true)
-        scheduleSortToggleCollapse()
+        // 首页已移除排序悬浮控件，改由设置页统一选择列表接口。
     }
 
     @objc private func sortToggleButtonTapped() {
@@ -581,11 +554,8 @@ class PostListViewController: UIViewController {
     }
 
     private func applySortToggleVisibility() {
-        let showsControl = sortPreferenceStore.showsHomeControl
-        floatingSortToggleContainer.isHidden = !showsControl
-        if !showsControl {
-            setSortToggleExpanded(false, animated: false)
-        }
+        floatingSortToggleContainer.isHidden = true
+        setSortToggleExpanded(false, animated: false)
     }
 
     private func setSortToggleExpanded(_ expanded: Bool, animated: Bool) {
@@ -770,6 +740,7 @@ class PostListViewController: UIViewController {
                 equalTo: view.safeAreaLayoutGuide.bottomAnchor,
                 constant: -FloatingControlLayout.composeButtonBottom
             ),
+            composeButton.widthAnchor.constraint(equalToConstant: PostListComposeButton.height),
             composeButton.heightAnchor.constraint(equalToConstant: PostListComposeButton.height)
         ])
         pageContainerViewController.onListScroll = { [weak self] scrollView in
