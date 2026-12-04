@@ -16,8 +16,11 @@ final class PostSummaryCell: UITableViewCell {
         let label = UILabel()
         label.textColor = .secondaryLabel
         label.textAlignment = .center
-        label.backgroundColor = .secondarySystemBackground
-        label.layer.cornerRadius = 5
+        label.baselineAdjustment = .alignCenters
+        label.adjustsFontSizeToFitWidth = true
+        label.minimumScaleFactor = 0.75
+        label.backgroundColor = .clear
+        label.layer.cornerRadius = 4
         label.layer.cornerCurve = .continuous
         label.layer.masksToBounds = true
         label.layer.borderWidth = 0.75

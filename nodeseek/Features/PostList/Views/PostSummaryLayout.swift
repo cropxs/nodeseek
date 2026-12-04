@@ -119,9 +119,9 @@ struct PostSummaryLayout: @unchecked Sendable {
         if let boardText {
             let measured = (boardText as NSString).size(withAttributes: [.font: boardFont])
             let boardWidth = min(availableWidth * 0.4, pixelCeil(measured.width + 12, scale: context.displayScale))
-            let boardHeight = pixelCeil(boardFont.lineHeight + 4, scale: context.displayScale)
+            let boardHeight = pixelCeil(titleFont.lineHeight, scale: context.displayScale)
             let boardX = textX + availableWidth - boardWidth
-            let boardY = max(2, inset.top + pixelRound((titleFont.lineHeight - boardHeight) / 2, scale: context.displayScale))
+            let boardY = inset.top
             boardFrame = CGRect(x: boardX, y: boardY, width: boardWidth, height: boardHeight)
             titleWidth = max(0, boardX - 8 - textX)
         } else {

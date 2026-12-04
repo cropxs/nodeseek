@@ -133,7 +133,8 @@ enum PostSummaryText {
     }
 
     static func boardFont(for titleFont: UIFont) -> UIFont {
-        UIFont.systemFont(ofSize: titleFont.pointSize, weight: .regular)
+        let fittedSize = max(10, ((titleFont.pointSize * 0.78) * 2).rounded() / 2)
+        return UIFont.systemFont(ofSize: fittedSize, weight: .regular)
     }
 
     static func titleAttributedText(

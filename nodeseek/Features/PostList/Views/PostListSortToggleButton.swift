@@ -5,15 +5,31 @@ final class PostListSortToggleButton: UIButton {
     var expandedHeight: CGFloat { max(Self.collapsedWidth, ceil(titleFont.lineHeight) + 8) }
 
     private let handle = UIView()
+    private let collapsedIconView: UIImageView = {
+        let symbolConfig = UIImage.SymbolConfiguration(pointSize: 12, weight: .medium)
+        let imageView = UIImageView(image: UIImage(systemName: "arrow.up.arrow.down", withConfiguration: symbolConfig))
+        imageView.tintColor = .secondaryLabel
+        imageView.contentMode = .scaleAspectFit
+        imageView.translatesAutoresizingMaskIntoConstraints = false
+        return imageView
+    }()
     private var dockedEdge: FloatingAdsorbableEdges = .right
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
         accessibilityIdentifier = "post-list-sort-toggle"
-        handle.backgroundColor = .secondaryLabel
+        handle.backgroundColor = UIColor.secondarySystemBackground.withAlphaComponent(0.9)
         handle.isUserInteractionEnabled = false
-        handle.layer.cornerRadius = 2
+        handle.layer.cornerRadius = 14
+        handle.layer.cornerCurve = .continuous
+        handle.layer.borderWidth = 0.75
+        handle.layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+        handle.addSubview(collapsedIconView)
+        NSLayoutConstraint.activate([
+            collapsedIconView.centerXAnchor.constraint(equalTo: handle.centerXAnchor),
+            collapsedIconView.centerYAnchor.constraint(equalTo: handle.centerYAnchor)
+        ])
         addSubview(handle)
         layer.cornerRadius = 12
         layer.cornerCurve = .continuous
@@ -82,13 +98,16 @@ final class PostListSortToggleButton: UIButton {
 
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
-        layer.borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+        let borderColor = UIColor.separator.resolvedColor(with: traitCollection).cgColor
+        layer.borderColor = borderColor
+        handle.layer.borderColor = borderColor
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let x = dockedEdge == .left ? bounds.minX + 3 : bounds.maxX - 7
-        handle.frame = CGRect(x: x, y: bounds.midY - 12, width: 4, height: 24)
+        let pillSize: CGFloat = 28
+        let x = dockedEdge == .left ? bounds.minX + 6 : bounds.maxX - pillSize - 6
+        handle.frame = CGRect(x: x, y: bounds.midY - pillSize / 2, width: pillSize, height: pillSize)
         layer.shadowPath = layer.shadowOpacity > 0
             ? UIBezierPath(
                 roundedRect: bounds,
