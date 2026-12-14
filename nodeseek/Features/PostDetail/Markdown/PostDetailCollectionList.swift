@@ -248,7 +248,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             title = header.title
             requiredLevel = header.requiredReadingLevel
             author = header.authorName
-            authorRank = page.authorRank(forProfileURL: header.authorProfileURL)
+            authorRank = page.authorRank(forProfileURL: header.authorProfileURL, avatarURL: header.avatarURL)
             badges = header.authorBadgeTexts
             showsRiskWarning = page.authorRiskWarningPostID == header.postID
             time = header.metadataText
@@ -272,7 +272,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
                 source = .init(comment: value)
             }
             author = value.authorName
-            authorRank = page.authorRank(forProfileURL: value.authorProfileURL)
+            authorRank = page.authorRank(forProfileURL: value.authorProfileURL, avatarURL: value.avatarURL)
             badges = value.authorBadgeTexts
             isPoster = value.isPoster
             isHot = value.isHot
@@ -470,15 +470,22 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         guard let page, ranks.isEmpty == false else { return }
         for (row, key) in zip(rows, keys) {
             let profileURL: URL?
+            let avatarURL: URL?
             switch row {
             case .header:
                 profileURL = page.currentHeaderContent?.authorProfileURL
+                avatarURL = page.currentHeaderContent?.avatarURL
             case .comment(let index):
+                guard page.comments.indices.contains(index) else { continue }
                 profileURL = page.comments[index].authorProfileURL
+                avatarURL = page.comments[index].avatarURL
             default:
                 continue
             }
-            guard let uid = NodeSeekAuthorRankClient.extractAuthorID(from: profileURL),
+            guard let uid = NodeSeekAuthorRankClient.extractAuthorID(
+                fromProfileURL: profileURL,
+                avatarURL: avatarURL
+            ),
                   let rank = ranks[uid],
                   let path = data.indexPath(for: key),
                   let cell = view.cellForItem(at: path) as? DetailFloorListCell,
@@ -585,7 +592,27 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
     }
 
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
-        (cell as? DetailFloorListCell)?.refreshPlayback()
+        if let floorCell = cell as? DetailFloorListCell {
+            floorCell.refreshPlayback()
+            if let page, rows.indices.contains(indexPath.item) {
+                let profileURL: URL?
+                let avatarURL: URL?
+                switch rows[indexPath.item] {
+                case .header:
+                    profileURL = page.currentHeaderContent?.authorProfileURL
+                    avatarURL = page.currentHeaderContent?.avatarURL
+                case .comment(let index) where page.comments.indices.contains(index):
+                    profileURL = page.comments[index].authorProfileURL
+                    avatarURL = page.comments[index].avatarURL
+                default:
+                    profileURL = nil
+                    avatarURL = nil
+                }
+                if let rank = page.authorRank(forProfileURL: profileURL, avatarURL: avatarURL) {
+                    floorCell.applyAuthorRank(rank)
+                }
+            }
+        }
         showPendingHighlight(on: cell)
         if indexPath.item == 0 { scheduleBatchFetchCheck() }
     }

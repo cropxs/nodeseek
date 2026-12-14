@@ -42,6 +42,9 @@ class PostDetailInteractor: PostDetailInteractorInput {
     private let floorRankLoader: PostFloorAuthorRankLoading
     private var warningLookupTask: Task<Void, Never>?
     private var floorRankLookupTask: Task<Void, Never>?
+    private var queuedFloorRankUIDs: [Int] = []
+    private var queuedOrActiveFloorRankUIDs = Set<Int>()
+    private var latestFloorRankReferer: URL = NodeSeekSite.baseURL
     private var warningLookupAuthorID: Int?
     private var currentActionPageURL: URL?
     private var didPrepareInitialActionPage = false
@@ -174,6 +177,9 @@ class PostDetailInteractor: PostDetailInteractorInput {
                 self.warningLookupTask = nil
                 // 未知等级不算成功查询，允许下一次详情加载时重试。
                 self.warningLookupAuthorID = rank == nil ? nil : authorID
+                if let rank {
+                    self.presenter?.didLoadAuthorRanks([authorID: rank])
+                }
                 self.presenter?.didLoadAuthorRiskWarning(postID: detail.id, isVisible: rank.map { $0 <= 1 } ?? false)
             } catch {
                 guard let self, Task.isCancelled == false else { return }
@@ -188,13 +194,17 @@ class PostDetailInteractor: PostDetailInteractorInput {
     private func loadFloorAuthorRanks(for detail: PostDetail, referer: URL) {
         var uids: [Int] = []
         var seen = Set<Int>()
-        if let opUID = NodeSeekAuthorRankClient.extractAuthorID(from: detail.authorProfileURL),
-           seen.insert(opUID).inserted {
+        if let opUID = NodeSeekAuthorRankClient.extractAuthorID(
+            fromProfileURL: detail.authorProfileURL,
+            avatarURL: detail.avatarURL
+        ), seen.insert(opUID).inserted {
             uids.append(opUID)
         }
         for comment in detail.comments {
-            if let uid = NodeSeekAuthorRankClient.extractAuthorID(from: comment.authorProfileURL),
-               seen.insert(uid).inserted {
+            if let uid = NodeSeekAuthorRankClient.extractAuthorID(
+                fromProfileURL: comment.authorProfileURL,
+                avatarURL: comment.avatarURL
+            ), seen.insert(uid).inserted {
                 uids.append(uid)
             }
         }
@@ -208,14 +218,28 @@ class PostDetailInteractor: PostDetailInteractorInput {
         let missing = uids.filter { cached[$0] == nil }
         guard missing.isEmpty == false else { return }
 
-        floorRankLookupTask?.cancel()
+        latestFloorRankReferer = referer
+        for uid in missing where queuedOrActiveFloorRankUIDs.insert(uid).inserted {
+            queuedFloorRankUIDs.append(uid)
+        }
+
+        // 不取消上一页尚未完成的等级查询，避免预加载下一页时把第 1 页评论者的等级请求中途掐断。
+        guard floorRankLookupTask == nil else { return }
         let loader = floorRankLoader
         floorRankLookupTask = Task { @MainActor [weak self] in
-            let loaded = await loader.loadRanks(authorIDs: missing, referer: referer)
-            guard let self, Task.isCancelled == false else { return }
-            self.floorRankLookupTask = nil
-            guard loaded.isEmpty == false else { return }
-            self.presenter?.didLoadAuthorRanks(loaded)
+            defer { self?.floorRankLookupTask = nil }
+            while let self, Task.isCancelled == false, self.queuedFloorRankUIDs.isEmpty == false {
+                let batch = self.queuedFloorRankUIDs
+                self.queuedFloorRankUIDs.removeAll()
+                let batchReferer = self.latestFloorRankReferer
+                _ = await loader.loadRanks(authorIDs: batch, referer: batchReferer) { [weak self] uid, rank in
+                    guard let self, Task.isCancelled == false else { return }
+                    self.presenter?.didLoadAuthorRanks([uid: rank])
+                }
+                for uid in batch {
+                    self.queuedOrActiveFloorRankUIDs.remove(uid)
+                }
+            }
         }
     }
 

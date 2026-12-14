@@ -399,9 +399,12 @@ class PostDetailViewController: UIViewController {
         return container
     }()
 
-    func authorRank(forProfileURL profileURL: URL?) -> Int? {
-        guard let uid = NodeSeekAuthorRankClient.extractAuthorID(from: profileURL) else { return nil }
-        return authorRanksByUID[uid]
+    func authorRank(forProfileURL profileURL: URL?, avatarURL: URL? = nil) -> Int? {
+        guard let uid = NodeSeekAuthorRankClient.extractAuthorID(
+            fromProfileURL: profileURL,
+            avatarURL: avatarURL
+        ) else { return nil }
+        return authorRanksByUID[uid] ?? AuthorRankMemoryCache.shared.rank(for: uid)
     }
 
     let loginButton: UIButton = {

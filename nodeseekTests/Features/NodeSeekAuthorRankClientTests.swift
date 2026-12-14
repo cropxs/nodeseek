@@ -72,19 +72,76 @@ struct NodeSeekAuthorRankClientTests {
         #expect(client.cachedRanks(for: [1001]) == [1001: 4])
     }
 
+    @Test func extractAuthorIDFallsBackToAvatarURL() {
+        #expect(
+            NodeSeekAuthorRankClient.extractAuthorID(
+                fromProfileURL: URL(string: "https://www.nodeseek.com/space/33392#/general"),
+                avatarURL: URL(string: "https://www.nodeseek.com/avatar/99999.png")
+            ) == 33392
+        )
+        #expect(
+            NodeSeekAuthorRankClient.extractAuthorID(
+                fromProfileURL: nil,
+                avatarURL: URL(string: "https://www.nodeseek.com/avatar/55378.png")
+            ) == 55378
+        )
+        #expect(
+            NodeSeekAuthorRankClient.extractAuthorID(
+                fromProfileURL: URL(string: "https://www.nodeseek.com/member?t=foo"),
+                avatarURL: URL(string: "https://www.nodeseek.com/avatar/8812.webp")
+            ) == 8812
+        )
+    }
+
+    @Test func loadRanksRetriesTransientFailureAndStreamsResolvedRanks() async {
+        let cache = AuthorRankMemoryCache()
+        AuthorRankURLProtocol.statusSequence = [429, 200]
+        AuthorRankURLProtocol.body = Data(#"{"success":true,"detail":{"rank":5}}"#.utf8)
+        AuthorRankURLProtocol.status = 200
+        AuthorRankURLProtocol.request = nil
+        defer { AuthorRankURLProtocol.statusSequence = [] }
+
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [AuthorRankURLProtocol.self]
+        let client = NodeSeekAuthorRankClient(
+            session: URLSession(configuration: configuration),
+            cookieSession: nil,
+            rankCache: cache,
+            retryBaseDelayNanoseconds: 1_000_000
+        )
+
+        var streamed: [Int: Int] = [:]
+        let loaded = await client.loadRanks(
+            authorIDs: [2002],
+            referer: NodeSeekSite.postURL(id: "975028", page: 1)
+        ) { uid, rank in
+            streamed[uid] = rank
+        }
+        #expect(loaded == [2002: 5])
+        #expect(streamed == [2002: 5])
+        #expect(client.cachedRanks(for: [2002]) == [2002: 5])
+    }
+
     private func makeClient(body: String, status: Int = 200) -> NodeSeekAuthorRankClient {
+        AuthorRankURLProtocol.statusSequence = []
         AuthorRankURLProtocol.body = Data(body.utf8)
         AuthorRankURLProtocol.status = status
         AuthorRankURLProtocol.request = nil
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [AuthorRankURLProtocol.self]
-        return NodeSeekAuthorRankClient(session: URLSession(configuration: configuration), cookieSession: nil)
+        return NodeSeekAuthorRankClient(
+            session: URLSession(configuration: configuration),
+            cookieSession: nil,
+            rankCache: AuthorRankMemoryCache(),
+            retryBaseDelayNanoseconds: 1_000_000
+        )
     }
 }
 
 private final class AuthorRankURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var body = Data()
     nonisolated(unsafe) static var status = 200
+    nonisolated(unsafe) static var statusSequence: [Int] = []
     nonisolated(unsafe) static var request: URLRequest?
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -92,7 +149,8 @@ private final class AuthorRankURLProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         Self.request = request
-        let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: nil, headerFields: nil)!
+        let code = Self.statusSequence.isEmpty ? Self.status : Self.statusSequence.removeFirst()
+        let response = HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Self.body)
         client?.urlProtocolDidFinishLoading(self)

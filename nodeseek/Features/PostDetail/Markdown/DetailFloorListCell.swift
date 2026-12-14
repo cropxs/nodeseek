@@ -378,6 +378,9 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         if !activeBadgeLabels.isEmpty {
             wrapBadges(activeBadgeLabels)
         }
+        identity.setNeedsLayout()
+        header.setNeedsLayout()
+        setNeedsLayout()
     }
 
     /// 作者标签按作者栏实际宽度折行：第一行跟在作者名、等级、楼主之后，右侧留出热评和楼层号。
