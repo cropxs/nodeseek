@@ -125,8 +125,9 @@ final class NodeSeekUserContentClient {
     }
 
     func setBlocked(_ blocked: Bool, member: BlockedMember, for accountID: Int) async throws {
+        let trimmedName = member.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let body = blocked
-            ? try JSONEncoder().encode(["block_member_name": member.name])
+            ? try JSONEncoder().encode(["block_member_name": trimmedName])
             : try JSONEncoder().encode(["block_member_id": member.id])
         _ = try await blockListRequest(action: blocked ? "add" : "del", body: body)
         var ids = Set(cachedBlockedIDs(for: accountID) ?? [])
@@ -138,10 +139,13 @@ final class NodeSeekUserContentClient {
     private func blockListRequest(action: String, body: Data? = nil) async throws -> BlockListResponse {
         let url = baseURL.appendingPathComponent("api/block-list/\(action)")
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
-        WebRequestFingerprint.applyJSONHeaders(to: &request, referer: baseURL.appendingPathComponent("setting"))
         if let body {
             request.httpMethod = "POST"
             request.httpBody = body
+        }
+        WebRequestFingerprint.applyJSONHeaders(to: &request, referer: baseURL.appendingPathComponent("setting"))
+        if body != nil {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue(baseURL.absoluteString, forHTTPHeaderField: "Origin")
         }
         let response = try await decode(BlockListResponse.self, from: request)
