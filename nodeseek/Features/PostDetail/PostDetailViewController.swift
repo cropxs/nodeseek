@@ -215,6 +215,8 @@ class PostDetailViewController: UIViewController {
     var authorRanksByUID: [Int: Int] = [:]
     var pagination: PostDetailPagination?
     var comments: [Comment] = []
+    var commentTreeLayout: CommentTreeLayout?
+    var detectedLotteryDraws: [LuckyDrawParams] = []
     var loadedCommentPageRanges: [Int: Range<Int>] = [:]
     var detailImageSizeCache: [URL: CGSize] = [:]
     let sourcePostURL: URL?
@@ -301,6 +303,7 @@ class PostDetailViewController: UIViewController {
     enum DetailRow {
         case header
         case entryHint
+        case lotteryDraws
         case replyPagination
         case postRepliesDivider
         case authorFilterBanner
@@ -689,7 +692,30 @@ class PostDetailViewController: UIViewController {
             name: AppAppearanceSettings.didChangeNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(commentTreeDisplayDidChange),
+            name: CommentTreeDisplaySettings.didChangeNotification,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(lotteryStoreDidChange),
+            name: LotteryStore.didChangeNotification,
+            object: nil
+        )
         presenter.viewDidLoad()
+    }
+
+    @objc private func lotteryStoreDidChange() {
+        guard isViewLoaded, displayMode == .content, !detectedLotteryDraws.isEmpty else { return }
+        collectionList.refreshLotteryDraws()
+    }
+
+    @objc private func commentTreeDisplayDidChange() {
+        rebuildCommentTree()
+        guard isViewLoaded, displayMode == .content else { return }
+        collectionList.invalidate()
     }
 
     @objc private func appAppearanceDidChange() {
@@ -769,6 +795,12 @@ class PostDetailViewController: UIViewController {
         ) { [weak self] _ in
             self?.copyCurrentPostLink()
         }
+        let lotteryAction = UIAction(
+            title: "发起抽奖",
+            image: UIImage(systemName: "gift")
+        ) { [weak self] _ in
+            self?.openLuckyDrawGeneratorForPost()
+        }
 
         // 是否本人要等详情加载完才知道，每次打开菜单时再判断。
         let editAction = UIDeferredMenuElement.uncached { [weak self] completion in
@@ -785,7 +817,7 @@ class PostDetailViewController: UIViewController {
 
         moreButton = UIBarButtonItem(
             image: UIImage(systemName: "ellipsis.circle"),
-            menu: UIMenu(children: [editAction, refreshAction, copyLinkAction, shareAction, browserAction])
+            menu: UIMenu(children: [editAction, refreshAction, lotteryAction, copyLinkAction, shareAction, browserAction])
         )
         moreButton?.accessibilityLabel = "更多"
 

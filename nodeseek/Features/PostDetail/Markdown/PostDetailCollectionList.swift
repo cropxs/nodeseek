@@ -16,6 +16,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
     private weak var page: PostDetailViewController?
     private lazy var sizingEntryHint = DetailEntryHintCell(frame: .zero)
     private lazy var sizingFilterBanner = DetailAuthorFilterBannerCell(frame: .zero)
+    private lazy var sizingLotteryCell = DetailLotteryCardCell(frame: .zero)
     private let flow = UICollectionViewFlowLayout()
     let view: UICollectionView
     private(set) var rows: [PostDetailViewController.DetailRow] = []
@@ -67,6 +68,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         view.register(UICollectionViewListCell.self, forCellWithReuseIdentifier: "notice")
         view.register(DetailReplyPaginationCell.self, forCellWithReuseIdentifier: "reply-pages")
         view.register(DetailEntryHintCell.self, forCellWithReuseIdentifier: "entry")
+        view.register(DetailLotteryCardCell.self, forCellWithReuseIdentifier: "lottery-draws")
         view.register(DetailAuthorFilterBannerCell.self, forCellWithReuseIdentifier: "filter")
         view.register(DetailSkeletonListCell.self, forCellWithReuseIdentifier: "skeleton")
         view.register(UICollectionReusableView.self, forSupplementaryViewOfKind: UICollectionView.elementKindSectionFooter, withReuseIdentifier: "footer")
@@ -130,6 +132,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
                 return replyKey(comment, page: number, occurrences: &occurrences)
             case .authorFilterBanner: return "filter"
             case .entryHint: return "entry"
+            case .lotteryDraws: return "lottery-draws"
             case .replyPagination: return "reply-pages"
             case .postRepliesDivider: return "divider"
             case .skeletonComment(let index): return index < 0 ? "skeleton-header" : "skeleton-\(index)"
@@ -230,6 +233,7 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         var floor: String?
         var signature: String?
         var comment: Comment?
+        var commentTreeNode: CommentTreeNode?
         var authorRank: Int?
         switch row {
         case .header:
@@ -259,8 +263,14 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
                 return fallback
             }
             let value = page.comments[index]
+            let treeNode = page.commentTreeNode(at: index)
             comment = value
-            source = .init(comment: value)
+            commentTreeNode = treeNode
+            if let trimmedMarkdown = treeNode?.displayMarkdown {
+                source = .init(html: value.contentHTML, visibleMarkdown: trimmedMarkdown)
+            } else {
+                source = .init(comment: value)
+            }
             author = value.authorName
             authorRank = page.authorRank(forProfileURL: value.authorProfileURL)
             badges = value.authorBadgeTexts
@@ -280,6 +290,10 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             let cell = list.dequeueReusableCell(withReuseIdentifier: "entry", for: path) as! DetailEntryHintCell
             cell.configure(page: page.entryHintPage, afterJump: page.hasJumpedCommentPage, traits: list.traitCollection)
             cell.onOpen = { [weak page] in page?.openFullPostFromEntryHint() }
+            return cell
+        case .lotteryDraws:
+            let cell = list.dequeueReusableCell(withReuseIdentifier: "lottery-draws", for: path) as! DetailLotteryCardCell
+            configureLotteryCell(cell, page: page)
             return cell
         case .skeletonComment:
             let cell = list.dequeueReusableCell(withReuseIdentifier: "skeleton", for: path) as! DetailSkeletonListCell
@@ -302,10 +316,13 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         generation += 1
         let indent = comment.map { AuthorDisplayPolicy.isDisplayable($0.authorName) } == true
             ? PostDetailContentLayout.avatarSize + PostDetailContentLayout.avatarSpacing : 0
+        let treeVisualDepth = commentTreeNode?.visualDepth ?? 0
+        let treeIndent = CGFloat(treeVisualDepth) * DetailFloorListCell.treeIndentStep
         let traits = appearance
-        let floorAppearance = DetailTextAppearance(width: max(1, traits.width - indent), pointSize: traits.pointSize, scale: traits.scale, dark: traits.dark)
+        let floorAppearance = DetailTextAppearance(width: max(1, traits.width - indent - treeIndent), pointSize: traits.pointSize, scale: traits.scale, dark: traits.dark)
         let request = DetailFloorRequest(id: key, version: generation, source: source, appearance: floorAppearance, baseURL: page.baseURL)
         cell.bind(request)
+        cell.configureTree(node: commentTreeNode)
         cell.body.renderer = renderer
         cell.body.isLayoutMarginsRelativeArrangement = true
         cell.textIndent = indent
@@ -478,6 +495,35 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
         refresh(key)
     }
 
+    func refreshLotteryDraws() {
+        refresh("lottery-draws")
+    }
+
+    private func configureLotteryCell(_ cell: DetailLotteryCardCell, page: PostDetailViewController) {
+        let entriesByKey = Dictionary(
+            LotteryStore.shared.entries.map { ($0.key, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let nowMillis = Int64(Date().timeIntervalSince1970 * 1000)
+        cell.configure(
+            draws: page.detectedLotteryDraws,
+            entriesByKey: entriesByKey,
+            nowMillis: nowMillis,
+            onToggleWatch: { [weak page] draw, watch in
+                page?.toggleWatchLotteryDraw(draw, watch: watch)
+            },
+            onCheckNow: { [weak page] draw in
+                page?.checkLotteryDrawNow(draw)
+            },
+            onOpenOfficial: { [weak page] draw in
+                page?.openOfficialLotteryDraw(draw)
+            },
+            onOpenHub: { [weak page] in
+                page?.openLotteryHub()
+            }
+        )
+    }
+
     private func refresh(_ key: String) {
         guard data.indexPath(for: key) != nil else { return }
         var snapshot = data.snapshot()
@@ -514,6 +560,11 @@ final class PostDetailCollectionList: NSObject, UICollectionViewDelegateFlowLayo
             let width = max(1, collectionView.bounds.width)
             sizingEntryHint.configure(page: page.entryHintPage, afterJump: page.hasJumpedCommentPage, traits: collectionView.traitCollection)
             return CGSize(width: width, height: sizingEntryHint.height(for: width))
+        }
+        if key == "lottery-draws", let page {
+            let width = max(1, collectionView.bounds.width)
+            configureLotteryCell(sizingLotteryCell, page: page)
+            return CGSize(width: width, height: sizingLotteryCell.measuredHeight(width: width))
         }
         if key == "reply-pages" {
             return CGSize(width: max(1, collectionView.bounds.width), height: DetailReplyPaginationCell.height(for: collectionView.traitCollection))

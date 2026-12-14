@@ -14,12 +14,14 @@ final class PostListHostPresenter: PostListHostPresenterProtocol {
     private let visitedStore: VisitedPostStoreProtocol
     private let sortPreferenceStore: PostListSortPreferenceStoring
     private let hidePinnedSettings: PostListHidePinnedSettings
+    private let keywordFilterSettings: PostListKeywordFilterSettings
     private var requestGeneration = 0
     private var sortMode: PostListSortMode
     private var rawPosts: [PostSummary] = []
     private var items: [PostListItem] = []
     private var loadedIDs: Set<String> = []
     private var hidePinnedObserver: NSObjectProtocol?
+    private var keywordFilterObserver: NSObjectProtocol?
     private var nextPage: Int = 2
     private var hasMorePages = true
     private var hasLoadedFirstPage = false
@@ -34,13 +36,15 @@ final class PostListHostPresenter: PostListHostPresenterProtocol {
         interactor: PostListHostInteractorInput,
         visitedStore: VisitedPostStoreProtocol,
         sortPreferenceStore: PostListSortPreferenceStoring = PostListSortPreferenceStore.shared,
-        hidePinnedSettings: PostListHidePinnedSettings = .shared
+        hidePinnedSettings: PostListHidePinnedSettings = .shared,
+        keywordFilterSettings: PostListKeywordFilterSettings = .shared
     ) {
         self.category = category
         self.interactor = interactor
         self.visitedStore = visitedStore
         self.sortPreferenceStore = sortPreferenceStore
         self.hidePinnedSettings = hidePinnedSettings
+        self.keywordFilterSettings = keywordFilterSettings
         self.sortMode = sortPreferenceStore.sortMode
         self.interactor.presenter = self
         self.hidePinnedObserver = NotificationCenter.default.addObserver(
@@ -52,11 +56,23 @@ final class PostListHostPresenter: PostListHostPresenterProtocol {
                 self?.reapplyPinnedFilter()
             }
         }
+        self.keywordFilterObserver = NotificationCenter.default.addObserver(
+            forName: PostListKeywordFilterSettings.didChangeNotification,
+            object: keywordFilterSettings,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.reapplyPinnedFilter()
+            }
+        }
     }
 
     deinit {
         if let hidePinnedObserver {
             NotificationCenter.default.removeObserver(hidePinnedObserver)
+        }
+        if let keywordFilterObserver {
+            NotificationCenter.default.removeObserver(keywordFilterObserver)
         }
     }
 
@@ -182,7 +198,7 @@ extension PostListHostPresenter: PostListHostInteractorOutput {
         var appended = false
         for post in posts where loadedIDs.insert(post.id).inserted {
             rawPosts.append(post)
-            guard !hidePinnedSettings.hidesPinnedPosts || !post.isPinned else { continue }
+            guard shouldDisplayPost(post) else { continue }
             items.append(PostListItem(post: post, isVisited: visitedStore.isVisited(postID: post.id)))
             appended = true
         }
@@ -306,7 +322,17 @@ private extension PostListHostPresenter {
     }
 
     func visiblePosts(from posts: [PostSummary]) -> [PostSummary] {
-        hidePinnedSettings.hidesPinnedPosts ? posts.filter { !$0.isPinned } : posts
+        posts.filter { shouldDisplayPost($0) }
+    }
+
+    func shouldDisplayPost(_ post: PostSummary) -> Bool {
+        if hidePinnedSettings.hidesPinnedPosts && post.isPinned {
+            return false
+        }
+        if keywordFilterSettings.shouldHidePost(title: post.title, category: category) {
+            return false
+        }
+        return true
     }
 
     func postItems(for posts: [PostSummary]) -> [PostListItem] {

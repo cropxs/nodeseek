@@ -1,7 +1,10 @@
 import UIKit
 
 final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionDelegate {
+    static let treeIndentStep: CGFloat = 20
+
     private let separator = UIView()
+    private let treeGuide = DetailTreeGuideView()
     private let avatar = UIImageView()
     private let actions = UIStackView()
     private let footer = UIScrollView()
@@ -31,6 +34,8 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
     private let threadButton = UIButton(type: .system)
     private let floorNumber = UILabel()
     private let timestamp = UILabel()
+    private let parentReplyLabel = UILabel()
+    private let subtitleRow = UIStackView()
     private let opMetaLabel = UILabel()
     private let rankBadge = AuthorRankBadgeLabel()
     private let posterBadge = UILabel()
@@ -42,8 +47,11 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
     private let hotBadge = UIImageView()
     private let riskWarning = DetailRiskWarningView()
     private var topInset: NSLayoutConstraint!
+    private var stackLeadingConstraint: NSLayoutConstraint!
+    private var separatorLeadingConstraint: NSLayoutConstraint!
     private var headerHeight: NSLayoutConstraint!
     private var bottomInset: CGFloat = 0
+    private var treeIndent: CGFloat = 0
     private var authorName = ""
     private var authorURL: URL?
     private var openAuthor: ((URL) -> Void)?
@@ -100,21 +108,30 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
     override init(frame: CGRect) {
         super.init(frame: frame)
         contentView.backgroundColor = ReadingColors.background
+        treeGuide.isUserInteractionEnabled = false
+        treeGuide.isHidden = true
+        treeGuide.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(treeGuide)
         stack.axis = .vertical
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(stack)
         let inset = PostDetailContentLayout.horizontalInset
         topInset = stack.topAnchor.constraint(equalTo: contentView.topAnchor)
+        stackLeadingConstraint = stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: inset)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: inset),
+            treeGuide.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            treeGuide.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            treeGuide.topAnchor.constraint(equalTo: contentView.topAnchor),
+            treeGuide.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            stackLeadingConstraint,
             stack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -inset),
             topInset
         ])
         heading.font = .preferredFont(forTextStyle: .headline)
         metadata.font = .preferredFont(forTextStyle: .subheadline)
         metadata.textColor = .secondaryLabel
-        for label in [heading, metadata, floorNumber, timestamp] {
+        for label in [heading, metadata, floorNumber, timestamp, parentReplyLabel] {
             label.numberOfLines = 0
             label.adjustsFontForContentSizeCategory = true
         }
@@ -122,6 +139,9 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         floorNumber.textAlignment = .natural
         floorNumber.setContentHuggingPriority(.required, for: .horizontal)
         timestamp.textColor = .secondaryLabel
+        parentReplyLabel.textColor = .tertiaryLabel
+        parentReplyLabel.isHidden = true
+        parentReplyLabel.accessibilityIdentifier = "detail-comment-tree-parent-reply"
         // 把菜单装在正文的同级视图上，文字和媒体的触摸不会进入菜单的识别器。
         menuSurface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         menuSurface.frame = contentView.bounds
@@ -190,7 +210,12 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         overflowRows.spacing = 3
         overflowRows.isHidden = true
         header.addArrangedSubview(overflowRows)
-        header.addArrangedSubview(timestamp)
+        subtitleRow.spacing = 6
+        subtitleRow.alignment = .center
+        subtitleRow.addArrangedSubview(timestamp)
+        subtitleRow.addArrangedSubview(parentReplyLabel)
+        subtitleRow.addArrangedSubview(UIView())
+        header.addArrangedSubview(subtitleRow)
         header.isLayoutMarginsRelativeArrangement = true
         headerHeight = header.heightAnchor.constraint(greaterThanOrEqualToConstant: 28)
         headerHeight.isActive = true
@@ -211,8 +236,9 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         separator.translatesAutoresizingMaskIntoConstraints = false
         separator.backgroundColor = .separator
         contentView.addSubview(separator)
+        separatorLeadingConstraint = separator.leadingAnchor.constraint(equalTo: contentView.leadingAnchor)
         NSLayoutConstraint.activate([
-            separator.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            separatorLeadingConstraint,
             separator.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
             separator.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             separator.heightAnchor.constraint(equalToConstant: 1 / max(1, traitCollection.displayScale))
@@ -279,6 +305,8 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         timestamp.font = small
         timestamp.text = time
         timestamp.isHidden = time?.isEmpty != false || (!isReply && badges.isEmpty)
+        parentReplyLabel.font = small
+        subtitleRow.isHidden = timestamp.isHidden && parentReplyLabel.isHidden
         hotBadge.isHidden = !isHot || floorNumber.isHidden
         header.directionalLayoutMargins = .init(top: 0, leading: hasAuthor ? PostDetailContentLayout.avatarSize + PostDetailContentLayout.avatarSpacing : 0, bottom: 0, trailing: 0)
         activeBadgeLabels = Array(badgeLabels.prefix(badges.count))
@@ -609,6 +637,13 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         openThread = nil
         threadButton.isHidden = true
         threadButton.accessibilityIdentifier = nil
+        treeIndent = 0
+        stackLeadingConstraint.constant = PostDetailContentLayout.horizontalInset
+        separatorLeadingConstraint.constant = 0
+        parentReplyLabel.text = nil
+        parentReplyLabel.isHidden = true
+        treeGuide.isHidden = true
+        treeGuide.reset()
         replaceActions {}
         footer.contentOffset = .zero
         contentInstalled = false
@@ -707,8 +742,44 @@ final class DetailFloorListCell: UICollectionViewCell, UIContextMenuInteractionD
         }
     }
 
+    func configureTree(node: CommentTreeNode?) {
+        let visualDepth = node?.visualDepth ?? 0
+        treeIndent = CGFloat(visualDepth) * Self.treeIndentStep
+        stackLeadingConstraint.constant = PostDetailContentLayout.horizontalInset + treeIndent
+        separatorLeadingConstraint.constant = treeIndent
+
+        if let parentFloor = node?.parentFloor, visualDepth > 0 {
+            let small = UIFontMetrics(forTextStyle: .subheadline)
+                .scaledFont(for: AppTypography.commentMetadataFont(), compatibleWith: traitCollection)
+            parentReplyLabel.font = small
+            parentReplyLabel.text = "↩︎ #\(parentFloor)"
+            parentReplyLabel.isHidden = false
+        } else {
+            parentReplyLabel.text = nil
+            parentReplyLabel.isHidden = true
+        }
+        subtitleRow.isHidden = timestamp.isHidden && parentReplyLabel.isHidden
+
+        if let node, (node.visualDepth > 0 || node.hasChildren) {
+            treeGuide.isHidden = false
+            treeGuide.configure(
+                visualDepth: node.visualDepth,
+                ancestorContinuations: node.ancestorContinuations,
+                isLastSibling: node.isLastSibling,
+                hasChildren: node.hasChildren,
+                topPadding: topInset.constant
+            )
+        } else {
+            treeGuide.isHidden = true
+            treeGuide.reset()
+        }
+    }
+
     func measuredHeight(width: CGFloat) -> CGFloat {
-        let size = CGSize(width: width - 2 * PostDetailContentLayout.horizontalInset, height: UIView.layoutFittingCompressedSize.height)
+        let size = CGSize(
+            width: max(1, width - 2 * PostDetailContentLayout.horizontalInset - treeIndent),
+            height: UIView.layoutFittingCompressedSize.height
+        )
         let measured = stack.systemLayoutSizeFitting(size, withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
         return ceil(measured.height + topInset.constant + bottomInset)
     }
@@ -836,4 +907,111 @@ final class DetailRiskWarningView: UIView {
 
 enum DetailListStrings {
     static func text(_ key: String) -> String { NSLocalizedString(key, tableName: "DetailPrototype", comment: "") }
+}
+
+private final class DetailTreeGuideView: UIView {
+    private var visualDepth = 0
+    private var ancestorContinuations: [Bool] = []
+    private var isLastSibling = true
+    private var hasChildren = false
+    private var topPadding: CGFloat = PostDetailContentLayout.commentTopInset
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        contentMode = .redraw
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func reset() {
+        visualDepth = 0
+        ancestorContinuations = []
+        isLastSibling = true
+        hasChildren = false
+        setNeedsDisplay()
+    }
+
+    func configure(
+        visualDepth: Int,
+        ancestorContinuations: [Bool],
+        isLastSibling: Bool,
+        hasChildren: Bool,
+        topPadding: CGFloat
+    ) {
+        self.visualDepth = max(0, min(visualDepth, CommentTreeNode.maxVisualDepth))
+        self.ancestorContinuations = ancestorContinuations
+        self.isLastSibling = isLastSibling
+        self.hasChildren = hasChildren
+        self.topPadding = topPadding
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard visualDepth > 0 || hasChildren, let context = UIGraphicsGetCurrentContext() else { return }
+
+        let lineColor = UIColor.separator.resolvedColor(with: traitCollection)
+        context.setStrokeColor(lineColor.cgColor)
+        context.setLineWidth(1.2)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+
+        let avatarTopY = topPadding
+        let avatarCenterY = avatarTopY + PostDetailContentLayout.avatarSize / 2
+        let avatarBottomY = avatarTopY + PostDetailContentLayout.avatarSize
+        let cornerRadius: CGFloat = 8
+        let outerInset = PostDetailContentLayout.horizontalInset
+        let step = DetailFloorListCell.treeIndentStep
+
+        func stemX(forParentVisualDepth depth: Int) -> CGFloat {
+            outerInset + CGFloat(depth) * step + 10
+        }
+
+        if visualDepth > 1 {
+            for ancestorLevel in 0..<(visualDepth - 1) {
+                guard ancestorLevel < ancestorContinuations.count, ancestorContinuations[ancestorLevel] else { continue }
+                let x = stemX(forParentVisualDepth: ancestorLevel)
+                context.move(to: CGPoint(x: x, y: 0))
+                context.addLine(to: CGPoint(x: x, y: bounds.height))
+                context.strokePath()
+            }
+        }
+
+        if visualDepth >= 1 {
+            let parentLevel = visualDepth - 1
+            let x = stemX(forParentVisualDepth: parentLevel)
+            let avatarLeading = outerInset + CGFloat(visualDepth) * step
+            let endX = avatarLeading - 4
+
+            let path = CGMutablePath()
+            path.move(to: CGPoint(x: x, y: 0))
+            path.addLine(to: CGPoint(x: x, y: max(0, avatarCenterY - cornerRadius)))
+            path.addQuadCurve(
+                to: CGPoint(x: min(endX, x + cornerRadius), y: avatarCenterY),
+                control: CGPoint(x: x, y: avatarCenterY)
+            )
+            path.addLine(to: CGPoint(x: endX, y: avatarCenterY))
+            context.addPath(path)
+            context.strokePath()
+
+            if !isLastSibling {
+                context.move(to: CGPoint(x: x, y: max(0, avatarCenterY - cornerRadius)))
+                context.addLine(to: CGPoint(x: x, y: bounds.height))
+                context.strokePath()
+            }
+        }
+
+        if hasChildren {
+            let childStemParentDepth = min(visualDepth, CommentTreeNode.maxVisualDepth - 1)
+            let x = stemX(forParentVisualDepth: childStemParentDepth)
+            let startY = visualDepth < CommentTreeNode.maxVisualDepth ? avatarBottomY + 4 : avatarCenterY
+            if startY < bounds.height {
+                context.move(to: CGPoint(x: x, y: startY))
+                context.addLine(to: CGPoint(x: x, y: bounds.height))
+                context.strokePath()
+            }
+        }
+    }
 }

@@ -11,9 +11,14 @@ enum PushNotificationRoute: Equatable, Sendable {
     case webPage(url: URL, title: String)
     /// 小组件点按：进探针列表，或直接进某台服务器的详情。
     case probe(ProbeWidgetLink)
+    case lotteryHub
     case bannerOnly
 
     nonisolated init?(userInfo: [AnyHashable: Any]) {
+        if stringValue(userInfo["route"]) == "lotteryHub" {
+            self = .lotteryHub
+            return
+        }
         let type = stringValue(userInfo["type"])?.lowercased() ?? ""
         let postID = stringValue(userInfo["post_id"])
         let floor = stringValue(userInfo["floor"])

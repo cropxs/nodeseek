@@ -41,6 +41,7 @@ final class MeViewController: UIViewController {
     private let recentRow = MeListRowView(symbolName: "clock.arrow.circlepath", title: "最近浏览")
     private let hotListRow = MeListRowView(symbolName: "flame", title: HotListL10n.text("热榜"))
     private let probeRow = MeListRowView(symbolName: "server.rack", title: "探针")
+    private let lotteryRow = MeListRowView(symbolName: "gift", title: "抽奖助手")
     private let mailRow = MeListRowView(symbolName: "envelope", title: SeekMailL10n.text("邮箱"))
 
     init(
@@ -71,6 +72,11 @@ final class MeViewController: UIViewController {
         mailRow.setValue(SeekMailUnreadMonitor.badgeText(SeekMailUnreadMonitor.shared.totalUnread))
     }
 
+    @objc private func lotteryStoreDidChange() {
+        let unread = LotteryStore.shared.unreadResultsCount
+        lotteryRow.setValue(unread > 0 ? "\(unread) 未读" : nil)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         router.viewController = self
@@ -90,8 +96,13 @@ final class MeViewController: UIViewController {
             self, selector: #selector(mailUnreadDidChange),
             name: SeekMailUnreadMonitor.didChangeNotification, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(lotteryStoreDidChange),
+            name: LotteryStore.didChangeNotification, object: nil
+        )
         SeekMailUnreadMonitor.shared.start()
         mailUnreadDidChange()
+        lotteryStoreDidChange()
         // 等本地账号快照确定卡片类型，避免先闪现可点击的游客布局。
         contentStack.isHidden = true
 
@@ -109,7 +120,7 @@ final class MeViewController: UIViewController {
 
     @objc private func appTextSizeDidChange() {
         profileCard.updateTextSize()
-        [checkInRow, discussionsRow, commentsRow, collectionsRow, recentRow, hotListRow, probeRow, mailRow].forEach { $0.updateTextSize() }
+        [checkInRow, discussionsRow, commentsRow, collectionsRow, recentRow, hotListRow, probeRow, lotteryRow, mailRow].forEach { $0.updateTextSize() }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -162,7 +173,7 @@ final class MeViewController: UIViewController {
         let toolsHeader = Self.makeSectionHeader("工具")
         contentStack.addArrangedSubview(toolsHeader)
         contentStack.setCustomSpacing(7, after: toolsHeader)
-        contentStack.addArrangedSubview(Self.makeGroup([probeRow, mailRow]))
+        contentStack.addArrangedSubview(Self.makeGroup([probeRow, lotteryRow, mailRow]))
 
         NSLayoutConstraint.activate([
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -194,6 +205,7 @@ final class MeViewController: UIViewController {
         recentRow.addTarget(self, action: #selector(recentTapped), for: .touchUpInside)
         hotListRow.addTarget(self, action: #selector(hotListTapped), for: .touchUpInside)
         probeRow.addTarget(self, action: #selector(probeTapped), for: .touchUpInside)
+        lotteryRow.addTarget(self, action: #selector(lotteryTapped), for: .touchUpInside)
         mailRow.addTarget(self, action: #selector(mailTapped), for: .touchUpInside)
         discussionsRow.accessibilityIdentifier = "me-discussions-row"
         commentsRow.accessibilityIdentifier = "me-comments-row"
@@ -202,6 +214,7 @@ final class MeViewController: UIViewController {
         recentRow.accessibilityIdentifier = "me-recent-row"
         hotListRow.accessibilityIdentifier = "me-hot-list-row"
         probeRow.accessibilityIdentifier = "me-probe-row"
+        lotteryRow.accessibilityIdentifier = "me-lottery-row"
         mailRow.accessibilityIdentifier = "me-mail-row"
     }
 
@@ -403,6 +416,10 @@ final class MeViewController: UIViewController {
 
     @objc private func probeTapped() {
         router.navigateToProbeMonitor()
+    }
+
+    @objc private func lotteryTapped() {
+        router.navigateToLotteryHub()
     }
 
     @objc private func mailTapped() {

@@ -23,6 +23,7 @@ final class PostListSideMenuViewController: UIViewController {
     var onUserCollectionsTapped: (() -> Void)?
     var onSearchTapped: (() -> Void)?
     var onProbeTapped: (() -> Void)?
+    var onLotteryTapped: (() -> Void)?
     var onMailTapped: (() -> Void)?
     var onSettingsTapped: (() -> Void)?
     private let accountController: PostListSideMenuAccountController
@@ -151,6 +152,12 @@ final class PostListSideMenuViewController: UIViewController {
     private let probeButton: UIButton = {
         let button = PostListSideMenuViewController.makeMenuButton(title: "探针", systemImageName: "server.rack")
         button.accessibilityIdentifier = "post-list-side-menu-probe-button"
+        return button
+    }()
+
+    private let lotteryButton: UIButton = {
+        let button = PostListSideMenuViewController.makeMenuButton(title: "抽奖助手", systemImageName: "gift")
+        button.accessibilityIdentifier = "post-list-side-menu-lottery-button"
         return button
     }()
 
@@ -404,6 +411,7 @@ final class PostListSideMenuViewController: UIViewController {
         recentVisitedButton.addTarget(self, action: #selector(recentVisitedButtonTapped), for: .touchUpInside)
         hotListButton.addTarget(self, action: #selector(hotListButtonTapped), for: .touchUpInside)
         probeButton.addTarget(self, action: #selector(probeButtonTapped), for: .touchUpInside)
+        lotteryButton.addTarget(self, action: #selector(lotteryButtonTapped), for: .touchUpInside)
         mailButton.addTarget(self, action: #selector(mailButtonTapped), for: .touchUpInside)
         searchButton.addTarget(self, action: #selector(searchButtonTapped), for: .touchUpInside)
         postsEntryButton.addTarget(self, action: #selector(postsEntryButtonTapped), for: .touchUpInside)
@@ -428,6 +436,7 @@ final class PostListSideMenuViewController: UIViewController {
         sideMenuView.addSubview(recentVisitedButton)
         sideMenuView.addSubview(hotListButton)
         sideMenuView.addSubview(probeButton)
+        sideMenuView.addSubview(lotteryButton)
         sideMenuView.addSubview(mailButton)
         sideMenuView.addSubview(settingsButton)
 
@@ -484,8 +493,13 @@ final class PostListSideMenuViewController: UIViewController {
 
             probeButton.leadingAnchor.constraint(equalTo: sideMenuView.leadingAnchor, constant: SideMenuLayout.horizontalInset),
             probeButton.trailingAnchor.constraint(equalTo: sideMenuView.trailingAnchor, constant: -SideMenuLayout.horizontalInset),
-            probeButton.bottomAnchor.constraint(equalTo: mailButton.topAnchor, constant: -8),
+            probeButton.bottomAnchor.constraint(equalTo: lotteryButton.topAnchor, constant: -8),
             Self.menuButtonHeight(probeButton),
+
+            lotteryButton.leadingAnchor.constraint(equalTo: sideMenuView.leadingAnchor, constant: SideMenuLayout.horizontalInset),
+            lotteryButton.trailingAnchor.constraint(equalTo: sideMenuView.trailingAnchor, constant: -SideMenuLayout.horizontalInset),
+            lotteryButton.bottomAnchor.constraint(equalTo: mailButton.topAnchor, constant: -8),
+            Self.menuButtonHeight(lotteryButton),
 
             mailButton.leadingAnchor.constraint(equalTo: sideMenuView.leadingAnchor, constant: SideMenuLayout.horizontalInset),
             mailButton.trailingAnchor.constraint(equalTo: sideMenuView.trailingAnchor, constant: -SideMenuLayout.horizontalInset),
@@ -610,6 +624,11 @@ final class PostListSideMenuViewController: UIViewController {
     @objc private func probeButtonTapped() {
         hide(animated: true)
         onProbeTapped?()
+    }
+
+    @objc private func lotteryButtonTapped() {
+        hide(animated: true)
+        onLotteryTapped?()
     }
 
     @objc private func mailButtonTapped() {

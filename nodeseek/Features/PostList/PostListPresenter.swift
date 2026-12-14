@@ -147,6 +147,10 @@ class PostListPresenter: PostListPresenterProtocol {
         router.navigateToProbeMonitor()
     }
 
+    func didTapLottery() {
+        router.navigateToLotteryHub()
+    }
+
     func didTapMail() {
         router.navigateToMail()
     }

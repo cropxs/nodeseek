@@ -40,6 +40,7 @@ protocol PostListPresenterProtocol: AnyObject {
     func didTapUserCollections()
     func didTapSearch()
     func didTapProbe()
+    func didTapLottery()
     func didTapMail()
     func didTapSettings()
     func didTapCategoryPreferences()
@@ -49,6 +50,10 @@ protocol PostListPresenterProtocol: AnyObject {
     func didSubmitDetailTestURL(_ rawURL: String)
     #endif
     func didSelectPost(_ post: PostSummary)
+}
+
+extension PostListPresenterProtocol {
+    func didTapLottery() {}
 }
 
 // MARK: - Interactor Protocol (Presenter -> Interactor)
@@ -73,6 +78,7 @@ protocol PostListRouterProtocol: AnyObject {
     func navigateToUserCollections()
     func navigateToSearch()
     func navigateToProbeMonitor()
+    func navigateToLotteryHub()
     func navigateToMail()
     func navigateToPostCategoryPreferences()
     func navigateToSettings(
@@ -81,4 +87,8 @@ protocol PostListRouterProtocol: AnyObject {
         onDetailTest: (@MainActor () -> Void)?
     )
     func navigateToLogFile()
+}
+
+extension PostListRouterProtocol {
+    func navigateToLotteryHub() {}
 }

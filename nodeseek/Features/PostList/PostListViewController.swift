@@ -869,6 +869,9 @@ class PostListViewController: UIViewController {
         sideMenuViewController.onProbeTapped = { [weak self] in
             self?.presenter.didTapProbe()
         }
+        sideMenuViewController.onLotteryTapped = { [weak self] in
+            self?.presenter.didTapLottery()
+        }
         sideMenuViewController.onMailTapped = { [weak self] in
             self?.presenter.didTapMail()
         }

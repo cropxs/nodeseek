@@ -103,6 +103,10 @@ class PostListRouter: PostListRouterProtocol {
         show(ProbeMonitorViewController())
     }
 
+    func navigateToLotteryHub() {
+        show(LotteryHubViewController())
+    }
+
     func navigateToMail() {
         show(SeekMailHomeViewController())
     }

@@ -13,12 +13,33 @@ extension PostDetailViewController {
             && ReplyPaginationDisplaySettings.shared.showsInlineBar
     }
 
+    func rebuildCommentTree() {
+        guard CommentTreeDisplaySettings.shared.isEnabled, authorFilter == nil else {
+            commentTreeLayout = nil
+            return
+        }
+        let targetPostID = currentHeaderContent?.postID ?? post.id
+        commentTreeLayout = CommentTreeBuilder.build(
+            comments: comments,
+            postID: targetPostID,
+            baseURL: baseURL
+        )
+    }
+
+    func commentTreeNode(at commentIndex: Int) -> CommentTreeNode? {
+        guard CommentTreeDisplaySettings.shared.isEnabled, authorFilter == nil else { return nil }
+        return commentTreeLayout?.nodesByCommentIndex[commentIndex]
+    }
+
     var detailRows: [DetailRow] {
         var rows: [DetailRow] = []
         if currentHeaderContent != nil {
             rows.append(.header)
             if shouldShowInitialPageHint {
                 rows.append(.entryHint)
+            }
+            if !detectedLotteryDraws.isEmpty {
+                rows.append(.lotteryDraws)
             }
             if authorFilter != nil, displayMode == .content {
                 rows.append(.authorFilterBanner)
@@ -32,6 +53,8 @@ extension PostDetailViewController {
             rows.append(contentsOf: (0..<skeletonCommentRowCount).map(DetailRow.skeletonComment))
         } else if let authorFilter {
             rows.append(contentsOf: comments.indices.filter { authorFilter.matches(comments[$0]) }.map(DetailRow.comment))
+        } else if let treeNodes = commentTreeLayout?.nodes, CommentTreeDisplaySettings.shared.isEnabled {
+            rows.append(contentsOf: treeNodes.map { DetailRow.comment($0.commentIndex) })
         } else {
             rows.append(contentsOf: comments.indices.map(DetailRow.comment))
         }
@@ -49,6 +72,54 @@ extension PostDetailViewController {
             return commentRow
         }
         return rows.firstIndex(where: { if case .header = $0 { return true }; return false }) ?? 0
+    }
+    func toggleWatchLotteryDraw(_ draw: LuckyDrawParams, watch: Bool) {
+        if watch {
+            let title = currentHeaderContent?.title ?? post.title
+            Task { [weak self] in
+                do {
+                    try await LotteryService.shared.watch(draw: draw, title: title)
+                    self?.showToast(message: "已开启开奖提醒")
+                } catch {
+                    let alert = UIAlertController(
+                        title: "无法开启提醒",
+                        message: error.localizedDescription,
+                        preferredStyle: .alert
+                    )
+                    alert.addAction(UIAlertAction(title: "确定", style: .default))
+                    self?.present(alert, animated: true)
+                }
+            }
+        } else {
+            LotteryService.shared.remove(key: draw.key)
+            showToast(message: "已取消开奖提醒")
+        }
+    }
+
+    func checkLotteryDrawNow(_ draw: LuckyDrawParams) {
+        showProgressToast(message: "正在查询开奖结果")
+        Task { [weak self] in
+            await LotteryService.shared.refreshDue(key: draw.key, force: true)
+            self?.collectionList.refreshLotteryDraws()
+            if let entry = LotteryStore.shared.entry(forKey: draw.key), entry.outcome != nil {
+                self?.showToast(message: "已更新开奖结果")
+            }
+        }
+    }
+
+    func openOfficialLotteryDraw(_ draw: LuckyDrawParams) {
+        guard let url = URL(string: LuckyDraw.link(for: draw)) else { return }
+        navigationController?.pushViewController(NodeSeekWebViewController(url: url), animated: true)
+    }
+
+    func openLotteryHub() {
+        navigationController?.pushViewController(LotteryHubViewController(), animated: true)
+    }
+
+    func openLuckyDrawGeneratorForPost() {
+        let numericPostID = Int(currentHeaderContent?.postID ?? post.id)
+        let controller = LuckyDrawGeneratorViewController(initialPostID: numericPostID)
+        navigationController?.pushViewController(controller, animated: true)
     }
 }
 

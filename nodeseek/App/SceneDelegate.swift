@@ -102,6 +102,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             guard let self else { return }
             await launchTask?.value
             guard scene.activationState == .foregroundActive else { return }
+            Task { @MainActor in
+                await LotteryService.shared.refreshDue()
+            }
             guard let presentationContext = self.autoCheckInPresentationContext() else { return }
             await AutoCheckInModule.runIfNeeded(
                 presentationContext: presentationContext,

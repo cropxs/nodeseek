@@ -141,6 +141,7 @@ class SettingsViewController: UITableViewController {
         case imageDimming
         case imageDimmingLevel
         case hidePinnedPosts
+        case commentTree
         case autoSwitchBackground
         case manualAppearanceMode
         case textColor
@@ -150,6 +151,7 @@ class SettingsViewController: UITableViewController {
     private enum FeatureRow: Int, CaseIterable {
         case nodeImage
         case specialFollow
+        case postKeywordFilter
         case autoCheckIn
     }
 
@@ -176,10 +178,12 @@ class SettingsViewController: UITableViewController {
     private let imageDimmingSettings: DetailImageDimmingSettings
     private let searchEntrySettings: PostListSearchEntrySettings
     private let hidePinnedSettings: PostListHidePinnedSettings
+    private let commentTreeSettings: CommentTreeDisplaySettings
     private let appAppearanceSettings: AppAppearanceSettings
     private let sortPreferenceStore: PostListSortPreferenceStoring
     private let categoryPreferenceStore: PostCategoryPreferenceStore
     private let specialFollowKeywordStore: SpecialFollowKeywordStore
+    private let postKeywordFilterSettings: PostListKeywordFilterSettings
     private let pushAuthorizationStatusProvider: @MainActor () async -> UNAuthorizationStatus
     private let autoCheckInSummaryProvider: @MainActor () -> String
     private let autoCheckInSettingsViewControllerFactory: @MainActor () -> UIViewController
@@ -209,10 +213,12 @@ class SettingsViewController: UITableViewController {
         imageDimmingSettings: DetailImageDimmingSettings = .shared,
         searchEntrySettings: PostListSearchEntrySettings = .shared,
         hidePinnedSettings: PostListHidePinnedSettings = .shared,
+        commentTreeSettings: CommentTreeDisplaySettings = .shared,
         appAppearanceSettings: AppAppearanceSettings = .shared,
         sortPreferenceStore: PostListSortPreferenceStoring = PostListSortPreferenceStore.shared,
         categoryPreferenceStore: PostCategoryPreferenceStore = .shared,
         specialFollowKeywordStore: SpecialFollowKeywordStore = .shared,
+        postKeywordFilterSettings: PostListKeywordFilterSettings = .shared,
         pushAuthorizationStatusProvider: @escaping @MainActor () async -> UNAuthorizationStatus = {
             await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         },
@@ -239,10 +245,12 @@ class SettingsViewController: UITableViewController {
         self.imageDimmingSettings = imageDimmingSettings
         self.searchEntrySettings = searchEntrySettings
         self.hidePinnedSettings = hidePinnedSettings
+        self.commentTreeSettings = commentTreeSettings
         self.appAppearanceSettings = appAppearanceSettings
         self.sortPreferenceStore = sortPreferenceStore
         self.categoryPreferenceStore = categoryPreferenceStore
         self.specialFollowKeywordStore = specialFollowKeywordStore
+        self.postKeywordFilterSettings = postKeywordFilterSettings
         self.pushAuthorizationStatusProvider = pushAuthorizationStatusProvider
         self.autoCheckInSummaryProvider = autoCheckInSummaryProvider
         self.autoCheckInSettingsViewControllerFactory = autoCheckInSettingsViewControllerFactory
@@ -278,6 +286,12 @@ class SettingsViewController: UITableViewController {
             selector: #selector(specialFollowKeywordsDidChange(_:)),
             name: SpecialFollowKeywordStore.didChangeNotification,
             object: specialFollowKeywordStore
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(postKeywordFilterDidChange(_:)),
+            name: PostListKeywordFilterSettings.didChangeNotification,
+            object: postKeywordFilterSettings
         )
         NotificationCenter.default.addObserver(
             self,
@@ -480,6 +494,7 @@ class SettingsViewController: UITableViewController {
             rows.append(.imageDimmingLevel)
         }
         rows.append(.hidePinnedPosts)
+        rows.append(.commentTree)
         rows.append(.autoSwitchBackground)
         if !appAppearanceSettings.autoSwitchBackground {
             rows.append(.manualAppearanceMode)
@@ -516,6 +531,8 @@ class SettingsViewController: UITableViewController {
             return imageDimmingLevelCell()
         case .hidePinnedPosts:
             return hidePinnedPostsCell()
+        case .commentTree:
+            return commentTreeCell()
         case .autoSwitchBackground:
             return autoSwitchBackgroundCell()
         case .manualAppearanceMode:
@@ -825,6 +842,8 @@ class SettingsViewController: UITableViewController {
             return nodeImageAuthorizationCell(for: indexPath)
         case .specialFollow:
             return specialFollowCell(for: indexPath)
+        case .postKeywordFilter:
+            return postKeywordFilterCell(for: indexPath)
         case .autoCheckIn:
             return autoCheckInCell(for: indexPath)
         case .none:
@@ -959,6 +978,24 @@ class SettingsViewController: UITableViewController {
         return cell
     }
 
+    private func commentTreeCell() -> UITableViewCell {
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+        cell.textLabel?.textColor = ReadingColors.text
+        cell.textLabel?.text = "评论区评论树"
+        cell.detailTextLabel?.text = "将楼中回复折叠缩进并连线展示"
+        cell.detailTextLabel?.textColor = .secondaryLabel
+        cell.imageView?.image = UIImage(systemName: "list.bullet.indent")
+        let toggle = UISwitch()
+        toggle.isOn = commentTreeSettings.isEnabled
+        toggle.accessibilityLabel = "评论区评论树"
+        toggle.accessibilityIdentifier = "settings-comment-tree-switch"
+        toggle.addTarget(self, action: #selector(commentTreeSwitchChanged(_:)), for: .valueChanged)
+        cell.accessoryView = toggle
+        cell.selectionStyle = .none
+        cell.accessibilityIdentifier = "settings-comment-tree-cell"
+        return cell
+    }
+
     private func autoSwitchBackgroundCell() -> UITableViewCell {
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         cell.textLabel?.textColor = ReadingColors.text
@@ -1036,6 +1073,10 @@ class SettingsViewController: UITableViewController {
 
     @objc private func hidePinnedPostsSwitchChanged(_ sender: UISwitch) {
         hidePinnedSettings.setHidesPinnedPosts(sender.isOn)
+    }
+
+    @objc private func commentTreeSwitchChanged(_ sender: UISwitch) {
+        commentTreeSettings.setEnabled(sender.isOn)
     }
 
     @objc private func autoSwitchBackgroundChanged(_ sender: UISwitch) {
@@ -1146,6 +1187,20 @@ class SettingsViewController: UITableViewController {
         cell.imageView?.image = UIImage(systemName: "star.circle")
         cell.accessoryType = .disclosureIndicator
         cell.accessibilityIdentifier = "settings-special-follow-cell"
+
+        return cell
+    }
+
+    private func postKeywordFilterCell(for indexPath: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+        cell.textLabel?.textColor = ReadingColors.text
+        cell.textLabel?.text = "关键词过滤帖子"
+        cell.detailTextLabel?.text = "仅首页-全部 · \(postKeywordFilterSettings.summaryText)"
+        cell.detailTextLabel?.textColor = .secondaryLabel
+        cell.detailTextLabel?.numberOfLines = 2
+        cell.imageView?.image = UIImage(systemName: "line.3.horizontal.decrease.circle")
+        cell.accessoryType = .disclosureIndicator
+        cell.accessibilityIdentifier = "settings-post-keyword-filter-cell"
 
         return cell
     }
@@ -1293,6 +1348,8 @@ class SettingsViewController: UITableViewController {
             handleNodeImageAuthorizationSelection()
         case .specialFollow:
             showSpecialFollowKeywords()
+        case .postKeywordFilter:
+            showPostKeywordFilter()
         case .autoCheckIn:
             showAutoCheckInSettings()
         case .none:
@@ -1324,7 +1381,7 @@ class SettingsViewController: UITableViewController {
             )
         case .textSize:
             showTextSizeSettings()
-        case .homeSearchEntry, .signatureDisplay, .replyPagination, .imageDimming, .imageDimmingLevel, .hidePinnedPosts, .autoSwitchBackground, .manualAppearanceMode, .textColor, .darkBackgroundShade:
+        case .homeSearchEntry, .signatureDisplay, .replyPagination, .imageDimming, .imageDimmingLevel, .hidePinnedPosts, .commentTree, .autoSwitchBackground, .manualAppearanceMode, .textColor, .darkBackgroundShade:
             break
         }
     }
@@ -1358,6 +1415,11 @@ class SettingsViewController: UITableViewController {
 
     private func showSpecialFollowKeywords() {
         let viewController = SpecialFollowKeywordsViewController(store: specialFollowKeywordStore)
+        navigationController?.pushViewController(viewController, animated: true)
+    }
+
+    private func showPostKeywordFilter() {
+        let viewController = PostListKeywordFilterViewController(settings: postKeywordFilterSettings)
         navigationController?.pushViewController(viewController, animated: true)
     }
 
@@ -1456,6 +1518,10 @@ class SettingsViewController: UITableViewController {
     }
 
     @objc private func specialFollowKeywordsDidChange(_ notification: Notification) {
+        tableView.reloadSections(IndexSet(integer: Section.features.rawValue), with: .none)
+    }
+
+    @objc private func postKeywordFilterDidChange(_ notification: Notification) {
         tableView.reloadSections(IndexSet(integer: Section.features.rawValue), with: .none)
     }
 

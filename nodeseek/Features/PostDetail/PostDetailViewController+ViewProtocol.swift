@@ -167,11 +167,22 @@ extension PostDetailViewController: PostDetailViewProtocol {
             collectionList.headerSource = .init(post: detail)
             configureHeader(.init(detail: detail, fallback: previousHeader))
         }
+        let detected = LuckyDraw.find(
+            inMarkdown: collectionList.headerSource?.visibleMarkdown,
+            contentHTML: currentHeaderContent?.contentHTML ?? detail.contentHTML,
+            postID: detail.id
+        )
+        if !detected.isEmpty {
+            detectedLotteryDraws = detected
+        } else if previousHeader == nil {
+            detectedLotteryDraws = []
+        }
         if displayMode == .skeleton { collectionList.coverUntilSettled(timeout: initialContentRevealTimeout) }
         displayMode = .content
         hasRenderedDetailContent = true
         currentPage = max(1, detail.page)
         comments = detail.comments
+        rebuildCommentTree()
         loadedCommentPageRanges = [currentPage: 0..<comments.count]
         pagination = detail.pagination
         collectionList.resetPagination()
@@ -202,7 +213,14 @@ extension PostDetailViewController: PostDetailViewProtocol {
         pagination = detail.pagination
         comments.append(contentsOf: detail.comments)
         loadedCommentPageRanges[detail.page] = oldCommentCount..<comments.count
-        if previouslyShowedPagination != showsInlineReplyPagination {
+        rebuildCommentTree()
+        let appendsAtTailOnly: Bool = {
+            guard CommentTreeDisplaySettings.shared.isEnabled, authorFilter == nil else { return true }
+            return !(oldCommentCount..<comments.count).contains {
+                commentTreeNode(at: $0)?.parentFloor != nil
+            }
+        }()
+        if previouslyShowedPagination != showsInlineReplyPagination || !appendsAtTailOnly {
             collectionList.reload(refresh: false)
         } else {
             collectionList.appendComments(in: oldCommentCount..<comments.count, pageNumber: detail.page,
@@ -226,6 +244,7 @@ extension PostDetailViewController: PostDetailViewProtocol {
         comments.replaceSubrange(oldRange, with: detail.comments)
         loadedCommentPageRanges[detail.page] = oldRange.lowerBound..<(oldRange.lowerBound + detail.comments.count)
         shiftLoadedCommentPageRanges(after: detail.page, delta: delta)
+        rebuildCommentTree()
         if detail.page == currentPage { pagination = detail.pagination }
         // 只重配内容有变化的楼层：全量重配会清空正文和签名再异步回填，高度先缩后涨，把底部位置顶回去。
         collectionList.reload(refresh: false)

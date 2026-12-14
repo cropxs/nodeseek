@@ -39,6 +39,7 @@ extension PostDetailViewController {
         guard nextFilter != authorFilter else { return }
         AppLog.info(.postDetail, "切换详情作者筛选: author=\(nextFilter?.authorName ?? "nil"), isPoster=\(nextFilter?.isPoster == true)")
         authorFilter = nextFilter
+        rebuildCommentTree()
         resetAuthorFilterAutoLoad()
         reloadTableData()
         updateLoadMoreCommentsFooter()

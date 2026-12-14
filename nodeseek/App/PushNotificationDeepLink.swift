@@ -78,6 +78,8 @@ extension AppRouter: PushNotificationNavigating {
             push(NotificationViewController(initialTab: .reply))
         case let .probe(link):
             openProbe(link)
+        case .lotteryHub:
+            push(LotteryHubViewController())
         case .bannerOnly:
             break
         }
