@@ -18,7 +18,7 @@ extension PostDetailViewController {
             commentTreeLayout = nil
             return
         }
-        let targetPostID = currentHeaderContent?.postID ?? post.id
+        let targetPostID = currentHeaderContent?.postID ?? ""
         commentTreeLayout = CommentTreeBuilder.build(
             comments: comments,
             postID: targetPostID,
@@ -75,7 +75,7 @@ extension PostDetailViewController {
     }
     func toggleWatchLotteryDraw(_ draw: LuckyDrawParams, watch: Bool) {
         if watch {
-            let title = currentHeaderContent?.title ?? post.title
+            let title = currentHeaderContent?.title ?? "帖子 #\(draw.postID)"
             Task { [weak self] in
                 do {
                     try await LotteryService.shared.watch(draw: draw, title: title)
@@ -117,7 +117,7 @@ extension PostDetailViewController {
     }
 
     func openLuckyDrawGeneratorForPost() {
-        let numericPostID = Int(currentHeaderContent?.postID ?? post.id)
+        let numericPostID = currentHeaderContent.flatMap { Int($0.postID) }
         let controller = LuckyDrawGeneratorViewController(initialPostID: numericPostID)
         navigationController?.pushViewController(controller, animated: true)
     }

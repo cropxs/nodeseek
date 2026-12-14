@@ -101,7 +101,8 @@ nonisolated enum CommentTreeBuilder {
             let children = childrenByParentIndex[commentIndex] ?? []
 
             let resolvedMarkdown: String?
-            if let rawMarkdown = comment.visibleMarkdown, !rawMarkdown.isEmpty,
+            let rawVisibleMarkdown = visibleMarkdown(for: comment)
+            if let rawMarkdown = rawVisibleMarkdown, !rawMarkdown.isEmpty,
                let parentFloor, let floor {
                 resolvedMarkdown = CommentReplyRelationParser.displayMarkdown(
                     from: rawMarkdown,
@@ -111,7 +112,7 @@ nonisolated enum CommentTreeBuilder {
                     baseURL: baseURL
                 )
             } else {
-                resolvedMarkdown = comment.visibleMarkdown
+                resolvedMarkdown = rawVisibleMarkdown
             }
 
             let node = CommentTreeNode(
@@ -171,6 +172,10 @@ nonisolated enum CommentTreeBuilder {
         return false
     }
 
+    private static func visibleMarkdown(for comment: Comment) -> String? {
+        comment.hasVisibleMarkdown ? comment.markdown : nil
+    }
+
     private static func resolveTargets(
         comment: Comment,
         postID: String,
@@ -178,7 +183,7 @@ nonisolated enum CommentTreeBuilder {
         baseURL: URL
     ) -> [Int] {
         let markdownTargets = CommentReplyRelationParser.extractTargets(
-            from: comment.visibleMarkdown,
+            from: visibleMarkdown(for: comment),
             postID: postID,
             currentFloor: currentFloor,
             baseURL: baseURL

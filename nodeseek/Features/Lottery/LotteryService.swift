@@ -85,22 +85,21 @@ struct DefaultLotteryDataFetcher: LotteryDataFetching {
             }
         }
 
-        if statusCode == 401 || statusCode == 403 {
-            let bodyText = String(data: data, encoding: .utf8) ?? ""
-            if ChallengeDetector.detect(inHTML: bodyText, statusCode: statusCode, finalURL: url).isChallenge {
-                throw LotteryRequestError.cloudflareChallenge
-            }
-            if statusCode == 401 {
-                throw LotteryRequestError.signInRequired
-            }
+        let bodyText = String(data: data, encoding: .utf8) ?? ""
+        let challengePayload = HTMLResponse(statusCode: statusCode, headers: [:], finalURL: url, html: bodyText)
+        switch ChallengeDetector().detect(response: challengePayload) {
+        case .cloudflare, .blocked:
+            throw LotteryRequestError.cloudflareChallenge
+        case .loginRequired:
+            throw LotteryRequestError.signInRequired
+        case .unsupported, nil:
+            break
+        }
+        if statusCode == 401 {
+            throw LotteryRequestError.signInRequired
         }
         guard (200..<300).contains(statusCode) else {
             throw LotteryRequestError.httpStatus(statusCode)
-        }
-
-        let bodyText = String(data: data, encoding: .utf8) ?? ""
-        if ChallengeDetector.detect(inHTML: bodyText, statusCode: statusCode, finalURL: url).isChallenge {
-            throw LotteryRequestError.cloudflareChallenge
         }
 
         do {
@@ -141,13 +140,12 @@ struct DefaultLotteryDataFetcher: LotteryDataFetching {
     private func executeViaWebView(request: URLRequest) async throws -> (Int, Data) {
         do {
             return try await WebViewAPIRequestExecutor.execute(request, allowInteractiveChallenge: false)
-        } catch let error as WebViewAPIRequestError {
-            switch error {
-            case .cloudflareChallenge:
+        } catch let error as WebViewAPIRequestExecutor.RequestError {
+            if error.reason.localizedCaseInsensitiveContains("challenge")
+                || error.reason.localizedCaseInsensitiveContains("cloudflare") {
                 throw LotteryRequestError.cloudflareChallenge
-            default:
-                throw LotteryRequestError.network(error)
             }
+            throw LotteryRequestError.network(error)
         } catch {
             throw LotteryRequestError.network(error)
         }
@@ -319,8 +317,9 @@ final class LotteryService {
         if force {
             sessionChallengeBlocked = false
         }
-        let task = Task { @MainActor [weak self] in
-            await self?.performRefreshDue(key: key, force: force)
+        let task = Task<Void, Never> { @MainActor [weak self] in
+            guard let self else { return }
+            await self.performRefreshDue(key: key, force: force)
         }
         refreshTask = task
         await task.value
